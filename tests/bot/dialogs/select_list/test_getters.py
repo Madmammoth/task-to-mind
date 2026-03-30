@@ -5,7 +5,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from app.modules.todo.ui.dialogs.enums import ListSelectionMode
-from app.modules.todo.ui.dialogs.select_list import lists_getter_core
+from app.modules.todo.ui.dialogs.select_list.getters import lists_getter_core
 from app.core.utils.dialog_serialization import to_dialog_safe
 from tests.bot.mocks.mock_dialog import FakeSelectListScenario
 
@@ -37,7 +37,7 @@ async def test_lists_getter_window_contract(monkeypatch, fake_dialog_manager):
     )
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.getters.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.getters.get_select_list_scenario",
         lambda mode: fake_scenario,
     )
 
@@ -60,7 +60,7 @@ async def test_lists_getter_allows_empty_buttons(monkeypatch, fake_dialog_manage
     fake_scenario.get_lists = AsyncMock(return_value=([], {}))
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.getters.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.getters.get_select_list_scenario",
         lambda mode: fake_scenario,
     )
 
@@ -81,7 +81,7 @@ async def test_lists_getter_missing_buttons_is_invalid(monkeypatch, fake_dialog_
     fake_scenario.get_lists = AsyncMock(return_value=(None, {}))
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.getters.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.getters.get_select_list_scenario",
         lambda mode: fake_scenario,
     )
 
@@ -109,7 +109,7 @@ async def test_lists_getter_happy_path(monkeypatch, fake_dialog_manager):
     fake_scenario = FakeSelectListScenario(buttons, lists)
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.getters.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.getters.get_select_list_scenario",
         lambda mode: fake_scenario,
     )
 

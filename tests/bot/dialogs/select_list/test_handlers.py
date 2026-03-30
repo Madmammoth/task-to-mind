@@ -24,7 +24,7 @@ async def test_select_list_core_happy_path(monkeypatch, fake_dialog_manager, moc
     fake_scenario.apply = AsyncMock(return_value=fake_result)
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.handlers.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.handlers.get_select_list_scenario",
         lambda mode: fake_scenario,
     )
 
@@ -59,7 +59,7 @@ async def test_select_list_core_passes_mode_to_scenario(monkeypatch, fake_dialog
         return scenario
 
     monkeypatch.setattr(
-        "app.bot.dialogs.select_list.handlers.get_select_list_scenario",
+        "app.modules.todo.ui.dialogs.select_list.handlers.get_select_list_scenario",
         fake_get_scenario,
     )
 

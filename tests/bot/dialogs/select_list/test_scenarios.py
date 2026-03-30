@@ -61,7 +61,7 @@ async def test_create_task_scenario_get_lists(
     scenario = CreateTaskScenario(ListSelectionMode.CREATE_TASK)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
             return_value=FAKE_LISTS,
     ):
         buttons, lists = await scenario.get_lists(
@@ -108,7 +108,7 @@ async def test_edit_task_get_lists(
     scenario = EditTaskScenario(ListSelectionMode.EDIT_TASK)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
             AsyncMock(return_value=FAKE_LISTS),
     ):
         buttons, lists = await scenario.get_lists(
@@ -138,7 +138,7 @@ async def test_edit_task_scenario_apply(
 
     change_mock = AsyncMock()
     with patch(
-            "app.bot.dialogs.select_list.scenarios.change_list_for_task_with_log",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.change_list_for_task_with_log",
             change_mock,
     ):
         result = await scenario.apply(
@@ -169,7 +169,7 @@ async def test_create_list_scenario_get_lists(
     scenario = CreateListScenario(ListSelectionMode.CREATE_LIST)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
             return_value=FAKE_LISTS,
     ):
         buttons, lists = await scenario.get_lists(
@@ -218,7 +218,7 @@ async def test_edit_list_get_lists(
     scenario = EditListScenario(ListSelectionMode.EDIT_LIST)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
             AsyncMock(return_value=FAKE_LISTS),
     ):
         buttons, lists = await scenario.get_lists(
@@ -246,7 +246,7 @@ async def test_edit_list_scenario_apply(
 
     change_mock = AsyncMock()
     with patch(
-            "app.bot.dialogs.select_list.scenarios.change_parent_list_with_log",
+            "app.modules.todo.ui.dialogs.select_list.scenarios.change_parent_list_with_log",
             change_mock,
     ):
         result = await scenario.apply(
