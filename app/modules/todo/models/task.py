@@ -14,13 +14,13 @@ from sqlalchemy import (
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 from .enums import TaskStatusEnum, LevelEnum, AccessRoleEnum
 from .tag import TaskTag
 from .tracking import Reminder, ActivityLog, RecurrenceRule
 
 
-class Task(Base, make_timestamp_mixin()):
+class Task(Base, TimestampMixin):
     __tablename__ = "tasks"
     __table_args__ = (
         CheckConstraint("completed_at IS NULL OR completed_at >= created_at",
@@ -117,7 +117,7 @@ class Task(Base, make_timestamp_mixin()):
                 f"status={self.status.value}, title={self.title[:20]!r}>")
 
 
-class TaskInList(Base, make_timestamp_mixin()):
+class TaskInList(Base, TimestampMixin):
     __tablename__ = "tasks_in_lists"
 
     list_id: Mapped[int] = mapped_column(
@@ -143,7 +143,7 @@ class TaskInList(Base, make_timestamp_mixin()):
     )
 
 
-class TaskAccess(Base, make_timestamp_mixin()):
+class TaskAccess(Base, TimestampMixin):
     __tablename__ = "task_accesses"
 
     task_id: Mapped[int] = mapped_column(

@@ -6,11 +6,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin, CreatedAtMixin
 from .enums import ReminderStatusEnum
 
 
-class Reminder(Base, make_timestamp_mixin()):
+class Reminder(Base, TimestampMixin):
     __tablename__ = "reminders"
 
     reminder_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -42,7 +42,7 @@ class Reminder(Base, make_timestamp_mixin()):
     )
 
 
-class ActivityLog(Base, make_timestamp_mixin(include_updated=False)):
+class ActivityLog(Base, CreatedAtMixin):
     __tablename__ = "activity_logs"
 
     log_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -78,7 +78,7 @@ class ActivityLog(Base, make_timestamp_mixin(include_updated=False)):
     )
 
 
-class RecurrenceRule(Base, make_timestamp_mixin()):
+class RecurrenceRule(Base, TimestampMixin):
     __tablename__ = "recurrence_rules"
 
     rule_id: Mapped[int] = mapped_column(Integer, primary_key=True)

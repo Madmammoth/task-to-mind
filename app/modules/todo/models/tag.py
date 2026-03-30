@@ -3,10 +3,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin, CreatedAtMixin
 
 
-class Tag(Base, make_timestamp_mixin()):
+class Tag(Base, TimestampMixin):
     __tablename__ = "tags"
     __table_args__ = (
         UniqueConstraint(
@@ -55,7 +55,7 @@ class Tag(Base, make_timestamp_mixin()):
     )
 
 
-class UserTag(Base, make_timestamp_mixin(include_updated=False)):
+class UserTag(Base, CreatedAtMixin):
     __tablename__ = "user_tags"
 
     user_id: Mapped[int] = mapped_column(
@@ -73,7 +73,7 @@ class UserTag(Base, make_timestamp_mixin(include_updated=False)):
     tag = relationship("Tag", back_populates="user_links")
 
 
-class TaskTag(Base, make_timestamp_mixin(include_updated=False)):
+class TaskTag(Base, CreatedAtMixin):
     __tablename__ = "task_tags"
 
     task_id: Mapped[int] = mapped_column(

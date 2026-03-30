@@ -5,10 +5,10 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 
 
-class Achievement(Base, make_timestamp_mixin()):
+class Achievement(Base, TimestampMixin):
     __tablename__ = "achievements"
 
     achievement_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -45,7 +45,7 @@ class Achievement(Base, make_timestamp_mixin()):
     )
 
 
-class UserAchievement(Base, make_timestamp_mixin()):
+class UserAchievement(Base, TimestampMixin):
     __tablename__ = "user_achievements"
     __table_args__ = (UniqueConstraint("user_id", "achievement_id"),)
 

@@ -11,13 +11,13 @@ from sqlalchemy import (
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 from .enums import AccessRoleEnum, SystemListTypeEnum
 from .tracking import ActivityLog
 from .task import TaskInList
 
 
-class TaskList(Base, make_timestamp_mixin()):
+class TaskList(Base, TimestampMixin):
     __tablename__ = "lists"
 
     list_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -70,7 +70,7 @@ class TaskList(Base, make_timestamp_mixin()):
                 f"title={self.title[:20]!r}>")
 
 
-class ListAccess(Base, make_timestamp_mixin()):
+class ListAccess(Base, TimestampMixin):
     __tablename__ = "list_accesses"
     __table_args__ = (
         CheckConstraint("position >= 0", name="check_list_position_min"),

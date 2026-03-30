@@ -4,14 +4,14 @@ from sqlalchemy import Integer, BigInteger, ForeignKey
 from sqlalchemy.orm import mapped_column, Mapped
 
 from app.modules.todo.models import Base
-from app.core.db.base import make_timestamp_mixin
+from app.core.db.base import TimestampMixin
 
 stats_counter = Annotated[
     int, mapped_column(Integer, default=0, nullable=False)
 ]
 
 
-class UserStats(Base, make_timestamp_mixin()):
+class UserStats(Base, TimestampMixin):
     __tablename__ = "user_stats"
 
     user_id: Mapped[int] = mapped_column(

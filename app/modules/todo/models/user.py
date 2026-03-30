@@ -8,7 +8,7 @@ from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .achievement import UserAchievement
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 from .enums import AccessRoleEnum, GenderEnum
 from .tag import Tag, UserTag
 from .task import Task, TaskAccess
@@ -16,7 +16,7 @@ from .task_list import TaskList, ListAccess
 from .tracking import Reminder, ActivityLog
 
 
-class User(Base, make_timestamp_mixin()):
+class User(Base, TimestampMixin):
     __tablename__ = "users"
 
     telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
