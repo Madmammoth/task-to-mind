@@ -186,7 +186,7 @@ async def go_delete_task_yes_core(
         )
 
         await callback.message.answer(
-            f"Что-то пошло не так."
+            "Что-то пошло не так."
         )
 
     await dialog_manager.done(

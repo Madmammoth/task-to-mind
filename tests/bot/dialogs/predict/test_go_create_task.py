@@ -5,7 +5,6 @@ from pydantic import BaseModel
 
 from app.modules.todo.ui.dialogs.start.handlers import go_create_task
 from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG
-from tests.bot.conftest import mock_callback
 from tests.bot.mocks import MockButton
 
 
