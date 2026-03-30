@@ -1,9 +1,10 @@
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 
-def filter_kwargs(model, kwargs: dict) -> dict:
+def filter_kwargs(model: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
     """
     Фильтрация по доступности ключей в таблице
     :param model: модель таблицы
