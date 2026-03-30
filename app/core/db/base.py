@@ -8,19 +8,18 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_timestamp_mixin(include_updated: bool = True):
-    class TimestampMixin:
-        created_at: Mapped[datetime] = mapped_column(
-            DateTime(timezone=True),
-            nullable=False,
-            server_default=func.now(),
-        )
-        if include_updated:
-            updated_at: Mapped[datetime] = mapped_column(
-                DateTime(timezone=True),
-                nullable=False,
-                server_default=func.now(),
-                onupdate=func.now(),
-            )
+class CreatedAtMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
 
-    return TimestampMixin
+
+class TimestampMixin(CreatedAtMixin):
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
