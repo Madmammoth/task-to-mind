@@ -23,7 +23,7 @@ async def test_without_start_data(fake_dialog_manager):
 @pytest.mark.parametrize(
     "start_data", [2, 2.1, "2", False, True, [2], (2,), {2}]
 )
-async def test_with_start_data(fake_dialog_manager, start_data):
+async def test_with_invalid_start_data_types(fake_dialog_manager, start_data):
     fake_dialog_manager.start_data = start_data
 
     with pytest.raises(ValueError):
