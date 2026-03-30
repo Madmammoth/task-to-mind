@@ -32,7 +32,7 @@ async def upsert_user(
     try:
         old_user = await session.get(User, telegram_id)
 
-        user = await upsert_user_row(
+        await upsert_user_row(
             session, telegram_id, first_name, last_name, username
         )
 
