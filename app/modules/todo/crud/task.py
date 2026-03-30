@@ -1,7 +1,8 @@
 import logging
 from datetime import datetime, timezone
+from typing import Any, Sequence
 
-from sqlalchemy import select, update, and_, exists, func, delete
+from sqlalchemy import select, update, and_, exists, func, delete, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.models import (
@@ -23,7 +24,7 @@ async def mark_task_in_process(
         session: AsyncSession,
         task_id: int,
         user_id: int
-):
+) -> None:
     """
     Смена статуса задачи при взаимодействии пользователя с задачей
     :param session: сессия СУБД
@@ -57,7 +58,7 @@ async def mark_task_in_process(
 def make_list_query_by_list_id(
         user_id: int,
         list_id: int,
-):
+) -> Select[tuple[TaskList]]:
     logger.debug(
         "Составление для пользователя id=%d запроса списка id=%d",
         user_id, list_id,
@@ -80,7 +81,7 @@ def make_list_query_by_list_id(
 def make_list_query_by_list_title(
         user_id: int,
         list_title: str,
-):
+) -> Select[tuple[TaskList]]:
     logger.debug(
         "Составление для пользователя id=%d запроса списка «%s»",
         user_id, list_title,
@@ -102,7 +103,7 @@ def make_list_query_by_list_title(
 
 async def create_task(
         session: AsyncSession,
-        task_data: dict,
+        task_data: dict[str, Any],
 ) -> Task:
     task = Task(
         title=task_data["task_title"],
@@ -128,7 +129,7 @@ def create_list_task_link(
         session: AsyncSession,
         list_id: int,
         task_id: int,
-):
+) -> None:
     logger.debug(
         "Добавление в запрос создание связи "
         "между списком id=%d и задачей id=%d",
@@ -146,7 +147,7 @@ def create_task_access(
         session: AsyncSession,
         user_id: int,
         task_id: int,
-):
+) -> None:
     logger.debug(
         "Добавление в запрос создание доступа уровня «Владелец» "
         "пользователю id=%d к задаче id=%d",
@@ -166,7 +167,7 @@ async def get_user_tasks(
         session: AsyncSession,
         user_id: int,
         mode: str,
-):
+) -> Sequence[Task]:
     """
     Запрос всех задач пользователя
     :param session: сессия СУБД
@@ -176,7 +177,7 @@ async def get_user_tasks(
     """
     logger.debug("Запрос задач пользователя id=%d", user_id)
 
-    rule = Task.updated_at
+    rule: Any = Task.updated_at
     if mode == "default":
         rule = Task.updated_at.desc()
 
@@ -211,7 +212,7 @@ async def get_user_tasks_in_list(
         user_id: int,
         list_id: int,
         mode: str,
-):
+) -> Sequence[Task]:
     """
     Запрос задач в списке задач
     :param session: сессия СУБД
@@ -225,7 +226,7 @@ async def get_user_tasks_in_list(
         list_id, user_id,
     )
 
-    rule = Task.updated_at
+    rule: Any = Task.updated_at
     if mode == "default":
         rule = Task.updated_at.desc()
 
@@ -266,7 +267,7 @@ async def get_task_for_user(
         session: AsyncSession,
         user_id: int,
         task_id: int,
-) -> Task:
+) -> Task | None:
     logger.debug(
         "Запрос задачи id=%d для пользователя id=%d", task_id, user_id
     )
@@ -283,7 +284,7 @@ async def get_task_for_user(
 async def get_list_for_task(
         session: AsyncSession,
         task_id: int,
-) -> TaskList:
+) -> TaskList | None:
     stmt = (
         select(TaskList)
         .join(TaskInList, TaskInList.list_id == TaskList.list_id)
@@ -298,7 +299,7 @@ async def get_task_access(
         session: AsyncSession,
         user_id: int,
         task_id: int,
-) -> TaskAccess:
+) -> TaskAccess | None:
     stmt = (
         select(TaskAccess)
         .where(
@@ -314,7 +315,7 @@ async def get_task_access(
 async def complete_task(
         session: AsyncSession,
         task_id: int,
-):
+) -> None:
     logger.debug("Установка статуса «Выполнена» у задачи id=%d", task_id)
     stmt = update(Task).where(Task.task_id == task_id).values(
         status=TaskStatusEnum.DONE,
@@ -328,7 +329,7 @@ async def complete_task(
 async def get_task_users(
         session: AsyncSession,
         task_id: int,
-):
+) -> Sequence[User]:
     logger.debug("Получение пользователей, связанных с задачей id=%d", task_id)
     stmt = (
         select(User)
@@ -356,7 +357,7 @@ async def get_task_users(
 
 
 def get_stats_and_achievs_categories(
-        task_data: dict,
+        task_data: dict[str, Any],
         action: str
 ) -> list[str]:
     logger.debug(
@@ -420,7 +421,7 @@ def get_stats_and_achievs_categories(
 async def not_complete_task(
         session: AsyncSession,
         task_id: int,
-):
+) -> None:
     logger.debug("Установка статуса «В работе» у задачи id=%d", task_id)
     stmt = update(Task).where(Task.task_id == task_id).values(
         status=TaskStatusEnum.IN_PROGRESS,
@@ -436,7 +437,7 @@ async def change_list_for_task(
         task_id: int,
         old_list_id: int,
         new_list_id: int,
-):
+) -> None:
     logger.debug(
         "Изменение у задачи id=%d связи со списком id=%d "
         "на связь со списком id=%d",
@@ -466,7 +467,7 @@ async def change_list_for_task(
 async def cancel_task(
         session: AsyncSession,
         task_id: int,
-):
+) -> None:
     logger.debug("Установка статуса «Отменена» у задачи id=%d", task_id)
     stmt = update(Task).where(Task.task_id == task_id).values(
         status=TaskStatusEnum.CANCELED,
@@ -480,7 +481,7 @@ async def cancel_task(
 async def not_cancel_task(
         session: AsyncSession,
         task_id: int,
-):
+) -> None:
     logger.debug("Установка статуса «В работе» у задачи id=%d", task_id)
     stmt = update(Task).where(Task.task_id == task_id).values(
         status=TaskStatusEnum.IN_PROGRESS,
@@ -494,7 +495,7 @@ async def not_cancel_task(
 async def db_delete_task(
         session: AsyncSession,
         task_id: int,
-):
+) -> None:
     logger.debug("Удаление задачи id=%d", task_id)
     stmt = delete(Task).where(Task.task_id == task_id)
     await session.execute(stmt)
