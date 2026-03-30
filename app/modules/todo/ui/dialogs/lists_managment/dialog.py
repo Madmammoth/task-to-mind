@@ -26,7 +26,7 @@ from app.modules.todo.ui.dialogs.lists_managment.handlers import (
 from app.modules.todo.ui.dialogs.states import (
     ListsManagementDialogSG,
     CreateListDialogSG,
-    CreateTaskDialogSG
+    CreateTaskDialogSG,
 )
 
 lists_management_dialog = Dialog(
@@ -41,7 +41,7 @@ lists_management_dialog = Dialog(
                 ),
                 id="lists_search",
                 item_id_getter=lambda item: item["list_id"],
-                items="lists"
+                items="lists",
             ),
             id="scroll_lists_search",
             width=1,
@@ -85,7 +85,7 @@ lists_management_dialog = Dialog(
                 id="tasks_search",
                 item_id_getter=lambda item: item["task_id"],
                 items="task_buttons",
-                when=~F["is_empty_list"]
+                when=~F["is_empty_list"],
             ),
             id="scroll_tasks_search",
             width=1,
@@ -110,7 +110,7 @@ lists_management_dialog = Dialog(
             text=Const("Удалить список"),
             id="delete_list",
             state=ListsManagementDialogSG.delete_list_window,
-            when="is_empty_list"
+            when="is_empty_list",
         ),
         Start(
             text=Const("➕ Новая задача"),
@@ -123,7 +123,7 @@ lists_management_dialog = Dialog(
             state=ListsManagementDialogSG.main_lists_window,
         ),
         getter=get_tasks,
-        state=ListsManagementDialogSG.list_with_tasks
+        state=ListsManagementDialogSG.list_with_tasks,
     ),
     WindowWithoutInput(
         Const("Точно удалить этот список задач:"),
@@ -137,7 +137,7 @@ lists_management_dialog = Dialog(
             SwitchTo(
                 text=Const("↩️ Нет"),
                 id="no",
-                state=ListsManagementDialogSG.list_with_tasks
+                state=ListsManagementDialogSG.list_with_tasks,
             ),
         ),
         getter=get_list_title_to_delete,

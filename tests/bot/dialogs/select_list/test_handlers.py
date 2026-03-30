@@ -8,10 +8,17 @@ from tests.bot.mocks import FakeSubManager
 
 
 @pytest.mark.asyncio
-async def test_select_list_core_happy_path(monkeypatch, fake_dialog_manager, mock_session):
+async def test_select_list_core_happy_path(
+    monkeypatch, fake_dialog_manager, mock_session
+):
     fake_dialog_manager.start_data = {"mode": ListSelectionMode.CREATE_TASK}
     fake_dialog_manager.dialog_data = {
-        "lists": {"__int__1": "Inbox", "__int__3": "Work", "__int__5": "Buy", "__int__4": "Home"}
+        "lists": {
+            "__int__1": "Inbox",
+            "__int__3": "Work",
+            "__int__5": "Buy",
+            "__int__4": "Home",
+        }
     }
     sub_manager = FakeSubManager(manager=fake_dialog_manager, item_id="3")
 
@@ -48,7 +55,9 @@ async def test_select_list_core_happy_path(monkeypatch, fake_dialog_manager, moc
 
 
 @pytest.mark.asyncio
-async def test_select_list_core_passes_mode_to_scenario(monkeypatch, fake_dialog_manager):
+async def test_select_list_core_passes_mode_to_scenario(
+    monkeypatch, fake_dialog_manager
+):
     captured_mode = None
 
     def fake_get_scenario(mode):
@@ -65,7 +74,12 @@ async def test_select_list_core_passes_mode_to_scenario(monkeypatch, fake_dialog
 
     fake_dialog_manager.start_data = {"mode": ListSelectionMode.EDIT_LIST}
     fake_dialog_manager.dialog_data = {
-        "lists": {"__int__1": "Inbox", "__int__3": "Work", "__int__5": "Buy", "__int__4": "Home"}
+        "lists": {
+            "__int__1": "Inbox",
+            "__int__3": "Work",
+            "__int__5": "Buy",
+            "__int__4": "Home",
+        }
     }
     sub_manager = FakeSubManager(manager=fake_dialog_manager, item_id="3")
 
@@ -83,7 +97,12 @@ async def test_select_list_core_passes_mode_to_scenario(monkeypatch, fake_dialog
 async def test_select_list_core_missing_mode(fake_dialog_manager):
     fake_dialog_manager.start_data = {}
     fake_dialog_manager.dialog_data = {
-        "lists": {"__int__1": "Inbox", "__int__3": "Work", "__int__5": "Buy", "__int__4": "Home"}
+        "lists": {
+            "__int__1": "Inbox",
+            "__int__3": "Work",
+            "__int__5": "Buy",
+            "__int__4": "Home",
+        }
     }
     sub_manager = FakeSubManager(manager=fake_dialog_manager, item_id="3")
 

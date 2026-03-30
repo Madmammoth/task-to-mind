@@ -13,7 +13,8 @@ from aiogram_dialog.widgets.text import Format, Const, List
 
 from app.modules.todo.ui.dialogs.common.getters import get_dialog_data
 from app.modules.todo.ui.dialogs.common.handlers import (
-    update_dialog_data_from_start, update_dialog_data_from_result,
+    update_dialog_data_from_start,
+    update_dialog_data_from_result,
 )
 from app.modules.todo.ui.dialogs.components import WindowWithInput, WindowWithoutInput
 from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG, StartSG
@@ -51,9 +52,10 @@ task_actions_dialog = Dialog(
             text="Задача завершена:\n<i>{completed_at}</i>",
             when="completed_at",
         ),
-        Format(text="Задача отменена:\n<i>{canceled_at}</i>",
-               when="canceled_at",
-               ),
+        Format(
+            text="Задача отменена:\n<i>{canceled_at}</i>",
+            when="canceled_at",
+        ),
         Const(
             text="\nНапоминания: включены",
             when=F["remind"] & ~F["completed_at"] & ~F["canceled_at"],
@@ -186,9 +188,10 @@ task_actions_dialog = Dialog(
             text="Задача завершена:\n<i>{completed_at}</i>",
             when="completed_at",
         ),
-        Format(text="Задача отменена:\n<i>{canceled_at}</i>",
-               when="canceled_at",
-               ),
+        Format(
+            text="Задача отменена:\n<i>{canceled_at}</i>",
+            when="canceled_at",
+        ),
         Const(
             text="\nНапоминания: включены",
             when=F["remind"] & ~F["completed_at"] & ~F["canceled_at"],
@@ -274,7 +277,7 @@ task_actions_dialog = Dialog(
             SwitchTo(
                 text=Const("❌ Нет"),
                 id="no",
-                state=TaskActionsDialogSG.main_task_window
+                state=TaskActionsDialogSG.main_task_window,
             ),
         ),
         getter=get_dialog_data,
@@ -292,7 +295,7 @@ task_actions_dialog = Dialog(
             SwitchTo(
                 text=Const("❌ Нет"),
                 id="no",
-                state=TaskActionsDialogSG.main_task_window
+                state=TaskActionsDialogSG.main_task_window,
             ),
         ),
         getter=get_dialog_data,
@@ -310,7 +313,7 @@ task_actions_dialog = Dialog(
             SwitchTo(
                 text=Const("❌ Нет"),
                 id="no",
-                state=TaskActionsDialogSG.main_task_window
+                state=TaskActionsDialogSG.main_task_window,
             ),
         ),
         getter=get_dialog_data,
@@ -328,7 +331,7 @@ task_actions_dialog = Dialog(
             SwitchTo(
                 text=Const("❌ Нет"),
                 id="no",
-                state=TaskActionsDialogSG.main_task_window
+                state=TaskActionsDialogSG.main_task_window,
             ),
         ),
         getter=get_dialog_data,
@@ -347,7 +350,7 @@ task_actions_dialog = Dialog(
             SwitchTo(
                 text=Const("❌ Нет"),
                 id="no",
-                state=TaskActionsDialogSG.main_task_window
+                state=TaskActionsDialogSG.main_task_window,
             ),
         ),
         getter=get_dialog_data,

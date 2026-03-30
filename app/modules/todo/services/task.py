@@ -10,13 +10,13 @@ from app.modules.todo.crud.achievement import (
     upsert_user_achievements,
     get_user_achievements_updates,
     get_user_achievements_rollback_updates,
-    rollback_user_achievements
+    rollback_user_achievements,
 )
 from app.modules.todo.crud.stats import (
     upsert_user_stats_on_task_completed,
     update_user_stats_on_task_uncompleted,
     upsert_user_stats_on_task_canceled,
-    update_user_stats_on_task_uncanceled
+    update_user_stats_on_task_uncanceled,
 )
 from app.modules.todo.crud.task import (
     make_list_query_by_list_id,
@@ -43,9 +43,9 @@ logger = logging.getLogger(__name__)
 
 
 async def db_add_task(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Добавление задачи пользователем
@@ -54,8 +54,7 @@ async def db_add_task(
     :param task_data: настройки задачи
     """
     logger.debug(
-        "Внесение изменений в базу данных "
-        "при создании задачи пользователем id=%d",
+        "Внесение изменений в базу данных при создании задачи пользователем id=%d",
         user_id,
     )
     try:
@@ -88,31 +87,33 @@ async def db_add_task(
 
         logger.debug(
             "Задача id=%d пользователя id=%d добавлена",
-            task.task_id, user_id,
+            task.task_id,
+            user_id,
         )
         await session.commit()
     except Exception as e:
         await session.rollback()
-        logger.exception("Ошибка в db_add_task для пользователя "
-                         f"{user_id}: {e}")
+        logger.exception(f"Ошибка в db_add_task для пользователя {user_id}: {e}")
         raise
     return task_list.list_id, task.task_id
 
 
 async def get_full_task_info(
-        session: AsyncSession,
-        user_id: int,
-        task_id: int,
+    session: AsyncSession,
+    user_id: int,
+    task_id: int,
 ):
     logger.debug(
         "Получение полной информации о задаче id=%d пользователем id=%d",
-        task_id, user_id
+        task_id,
+        user_id,
     )
     task = await get_task_for_user(session, user_id, task_id)
     if not task:
         logger.debug(
             "Задача id=%d не найдена или недоступна для пользователя id=%d",
-            task_id, user_id
+            task_id,
+            user_id,
         )
         return None
 
@@ -123,10 +124,7 @@ async def get_full_task_info(
 
     access = await get_task_access(session, user_id, task_id)
     if not access:
-        logger.debug(
-            "Задача id=%d недоступна для пользователя id=%d",
-            task_id, user_id
-        )
+        logger.debug("Задача id=%d недоступна для пользователя id=%d", task_id, user_id)
         return None
 
     timezone = await get_user_timezone(session, user_id)
@@ -135,10 +133,10 @@ async def get_full_task_info(
 
 
 def make_task_data_for_dialog(
-        task: Task,
-        task_list: TaskList,
-        access: TaskAccess,
-        timezone: str,
+    task: Task,
+    task_list: TaskList,
+    access: TaskAccess,
+    timezone: str,
 ) -> dict[str, Any]:
     logger.debug("Создание словаря параметров задачи id=%d", task.task_id)
     user_timezone = ZoneInfo(timezone)
@@ -184,8 +182,8 @@ def make_task_data_for_dialog(
 
 
 async def update_users_stats_achievs_on_task_completed(
-        session: AsyncSession,
-        task_data: dict,
+    session: AsyncSession,
+    task_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователей
@@ -194,8 +192,7 @@ async def update_users_stats_achievs_on_task_completed(
     :param task_data: параметры выполненной задачи
     """
     logger.debug(
-        "Обновление статистики и достижений пользователей "
-        "при выполнении задачи..."
+        "Обновление статистики и достижений пользователей при выполнении задачи..."
     )
     task_id = task_data.get("task_id")
     users = await get_task_users(session, task_id)
@@ -221,15 +218,14 @@ async def update_users_stats_achievs_on_task_completed(
         )
 
     logger.debug(
-        "Обновлена статистика и достижения при выполнении задачи "
-        "для %d пользователей",
+        "Обновлена статистика и достижения при выполнении задачи для %d пользователей",
         len(users),
     )
 
 
 async def update_users_stats_achievs_on_task_uncompleted(
-        session: AsyncSession,
-        task_data: dict,
+    session: AsyncSession,
+    task_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователей
@@ -257,9 +253,7 @@ async def update_users_stats_achievs_on_task_uncompleted(
             user_id, achievements, user_achievements, user_stats
         )
         if achievs_rollback_updates:
-            await rollback_user_achievements(
-                session, user_id, achievs_rollback_updates
-            )
+            await rollback_user_achievements(session, user_id, achievs_rollback_updates)
 
         logger.debug(
             "Обновлены статистика и достижения для пользователя id=%d",
@@ -274,8 +268,8 @@ async def update_users_stats_achievs_on_task_uncompleted(
 
 
 async def update_users_stats_achievs_on_task_canceled(
-        session: AsyncSession,
-        task_data: dict,
+    session: AsyncSession,
+    task_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователей
@@ -284,8 +278,7 @@ async def update_users_stats_achievs_on_task_canceled(
     :param task_data: параметры отменяемой задачи
     """
     logger.debug(
-        "Обновление статистики и достижений пользователей "
-        "при отмене задачи..."
+        "Обновление статистики и достижений пользователей при отмене задачи..."
     )
     task_id = task_data.get("task_id")
     logger.debug("...id=%d", task_id)
@@ -312,15 +305,14 @@ async def update_users_stats_achievs_on_task_canceled(
         )
 
     logger.debug(
-        "Обновлена статистика и достижения при отмене задачи "
-        "для %d пользователей",
+        "Обновлена статистика и достижения при отмене задачи для %d пользователей",
         len(users),
     )
 
 
 async def update_users_stats_achievs_on_task_uncanceled(
-        session: AsyncSession,
-        task_data: dict,
+    session: AsyncSession,
+    task_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователей
@@ -348,9 +340,7 @@ async def update_users_stats_achievs_on_task_uncanceled(
             user_id, achievements, user_achievements, user_stats
         )
         if achievs_rollback_updates:
-            await rollback_user_achievements(
-                session, user_id, achievs_rollback_updates
-            )
+            await rollback_user_achievements(session, user_id, achievs_rollback_updates)
 
         logger.debug(
             "Обновлены статистика и достижения для пользователя id=%d",

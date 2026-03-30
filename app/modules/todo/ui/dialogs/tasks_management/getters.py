@@ -14,18 +14,16 @@ logger = logging.getLogger(__name__)
 
 
 async def get_all_tasks(
-        dialog_manager: DialogManager,
-        event_from_user: User,
-        **_kwargs
+    dialog_manager: DialogManager, event_from_user: User, **_kwargs
 ) -> dict:
     logger.debug("Апдейт здесь")
     session = dialog_manager.middleware_data["session"]
     user_id = event_from_user.id
     mode = dialog_manager.dialog_data.get("show_tasks_mode", "default")
     tasks = await get_user_tasks(session, user_id, mode)
-    dialog_manager.dialog_data["tasks"] = to_dialog_safe({
-        task.task_id: task.title for task in tasks
-    })
+    dialog_manager.dialog_data["tasks"] = to_dialog_safe(
+        {task.task_id: task.title for task in tasks}
+    )
     logger.debug("Словарь dialog_data:")
     logger.debug(dialog_manager.dialog_data)
     task_buttons = [
@@ -42,9 +40,7 @@ async def get_all_tasks(
 
 
 async def get_tasks_in_trash(
-        dialog_manager: DialogManager,
-        event_from_user: User,
-        **_kwargs
+    dialog_manager: DialogManager, event_from_user: User, **_kwargs
 ) -> dict:
     logger.debug("Получение отменённых задач пользователя...")
     user_id = event_from_user.id
@@ -53,9 +49,9 @@ async def get_tasks_in_trash(
     mode = dialog_manager.dialog_data.get("show_tasks_mode", "default")
     list_id = await get_user_trash_list_id(session, user_id)
     tasks = await get_user_tasks_in_list(session, user_id, list_id, mode)
-    dialog_manager.dialog_data["tasks"] = to_dialog_safe({
-        task.task_id: task.title for task in tasks
-    })
+    dialog_manager.dialog_data["tasks"] = to_dialog_safe(
+        {task.task_id: task.title for task in tasks}
+    )
     logger.debug("Словарь dialog_data:")
     logger.debug(dialog_manager.dialog_data)
     task_buttons = [
@@ -72,9 +68,7 @@ async def get_tasks_in_trash(
 
 
 async def get_tasks_in_archive(
-        dialog_manager: DialogManager,
-        event_from_user: User,
-        **_kwargs
+    dialog_manager: DialogManager, event_from_user: User, **_kwargs
 ) -> dict:
     logger.debug("Получение выполненных задач пользователя...")
     user_id = event_from_user.id
@@ -83,9 +77,9 @@ async def get_tasks_in_archive(
     mode = dialog_manager.dialog_data.get("show_tasks_mode", "default")
     list_id = await get_user_archive_list_id(session, user_id)
     tasks = await get_user_tasks_in_list(session, user_id, list_id, mode)
-    dialog_manager.dialog_data["tasks"] = to_dialog_safe({
-        task.task_id: task.title for task in tasks
-    })
+    dialog_manager.dialog_data["tasks"] = to_dialog_safe(
+        {task.task_id: task.title for task in tasks}
+    )
     logger.debug("Словарь dialog_data:")
     logger.debug(dialog_manager.dialog_data)
     task_buttons = [

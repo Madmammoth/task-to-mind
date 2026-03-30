@@ -43,11 +43,7 @@ async def test_with_correct_data(fake_dialog_manager, mock_callback):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "dialog_data",
-    [
-        {},
-        {"message_id": 777},
-        {"text": "abc"}
-    ],
+    [{}, {"message_id": 777}, {"text": "abc"}],
 )
 async def test_missing_required_input(fake_dialog_manager, mock_callback, dialog_data):
     fake_dialog_manager.dialog_data = dialog_data

@@ -11,9 +11,9 @@ logger = logging.getLogger(__name__)
 
 
 async def go_selected_task(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Переход к задаче пользователя...")
     user_id = callback.from_user.id
@@ -23,8 +23,7 @@ async def go_selected_task(
     task_id = int(sub_manager.item_id)
     data = {"task_id": task_id}
     logger.debug(
-        "Пользователем id=%d выбрана задача id=%s, data=%s",
-        user_id, task_id, data
+        "Пользователем id=%d выбрана задача id=%s, data=%s", user_id, task_id, data
     )
     await dialog_manager.start(
         state=TaskActionsDialogSG.main_task_window,

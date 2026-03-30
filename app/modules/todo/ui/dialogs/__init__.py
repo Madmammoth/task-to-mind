@@ -15,7 +15,7 @@ dialogs = [
     lists_management_dialog,
     tasks_management_dialog,
     task_actions_dialog,
-    select_list_dialog
+    select_list_dialog,
 ]
 
 __all__ = ["dialogs"]

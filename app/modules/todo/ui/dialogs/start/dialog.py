@@ -2,9 +2,7 @@ from aiogram_dialog import Dialog, ShowMode
 from aiogram_dialog.widgets.kbd import Row, Start, Cancel, Button
 from aiogram_dialog.widgets.text import Const
 
-from app.modules.todo.ui.dialogs.common.handlers import (
-    update_dialog_data_from_start
-)
+from app.modules.todo.ui.dialogs.common.handlers import update_dialog_data_from_start
 from app.modules.todo.ui.dialogs.components import WindowWithInput, WindowWithoutInput
 from app.modules.todo.ui.dialogs.enums import ListSelectionMode
 from app.modules.todo.ui.dialogs.start.handlers import (
@@ -33,7 +31,7 @@ start_dialog = Dialog(
                 text=Const("Добавить задачу"),
                 id="create_task",
                 state=CreateTaskDialogSG.input_task_window,
-                show_mode=ShowMode.DELETE_AND_SEND
+                show_mode=ShowMode.DELETE_AND_SEND,
             ),
             Start(
                 text=Const("Посмотреть задачи"),

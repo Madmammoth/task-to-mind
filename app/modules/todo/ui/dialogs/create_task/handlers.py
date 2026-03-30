@@ -17,9 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 async def go_priority(
-        callback: CallbackQuery,
-        widget: Button,
-        dialog_manager: DialogManager
+    callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Установка приоритета задачи...")
 
@@ -35,18 +33,13 @@ async def go_priority(
         data=dialog_manager.dialog_data, manager=dialog_manager
     )
     dialog_manager.dialog_data["priority"] = to_dialog_safe(priority_enum)
-    dialog_manager.dialog_data["priority_label"] = (
-        PRIORITY_LABELS.get(priority_enum)
-    )
-    await callback.answer(f"Установлен {priority_text.lower()} "
-                          "приоритет задачи")
+    dialog_manager.dialog_data["priority_label"] = PRIORITY_LABELS.get(priority_enum)
+    await callback.answer(f"Установлен {priority_text.lower()} приоритет задачи")
     logger.debug("Приоритет задачи установлен: %s", priority_enum.value)
 
 
 async def go_urgency(
-        callback: CallbackQuery,
-        widget: Button,
-        dialog_manager: DialogManager
+    callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Установка срочности задачи...")
     urgency_id = widget.widget_id
@@ -61,18 +54,15 @@ async def go_urgency(
         data=dialog_manager.dialog_data, manager=dialog_manager
     )
     dialog_manager.dialog_data["urgency"] = to_dialog_safe(urgency_enum)
-    dialog_manager.dialog_data["urgency_label"] = (
-        URGENCY_LABELS.get(urgency_enum)
-    )
-    await callback.answer(f"Установлена {urgency_text.lower()} "
-                          "срочность задачи")
+    dialog_manager.dialog_data["urgency_label"] = URGENCY_LABELS.get(urgency_enum)
+    await callback.answer(f"Установлена {urgency_text.lower()} срочность задачи")
     logger.debug("Срочность задачи установлена: %s", urgency_enum)
 
 
 async def go_save_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Сохранение задачи пользователем...")
     user_id = callback.from_user.id
@@ -93,21 +83,13 @@ async def go_save_yes(
         reply_to_message_id=message_id,
     )
     logger.debug("Задача создана пользователем id=%d", user_id)
-    await dialog_manager.done(
-        result={"1": "1"},
-        show_mode=ShowMode.DELETE_AND_SEND
-    )
+    await dialog_manager.done(result={"1": "1"}, show_mode=ShowMode.DELETE_AND_SEND)
 
 
 async def go_cancel_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
 ):
-    logger.debug(
-        "Отмена добавления задачи. Функция %s",
-        go_cancel_yes.__name__
-    )
+    logger.debug("Отмена добавления задачи. Функция %s", go_cancel_yes.__name__)
     message_id = dialog_manager.dialog_data["message_id"]
     await callback.bot.send_message(
         chat_id=callback.message.chat.id,
@@ -149,10 +131,10 @@ def empty_text_check(text: str) -> str:
 
 
 async def correct_text_task_input(
-        message: Message,
-        _widget: ManagedTextInput,
-        dialog_manager: DialogManager,
-        _text: str,
+    message: Message,
+    _widget: ManagedTextInput,
+    dialog_manager: DialogManager,
+    _text: str,
 ):
     logger.debug("Запуск диалога добавления задачи")
     task_data = make_default_task_data(message.message_id, message.html_text)
@@ -165,10 +147,10 @@ async def correct_text_task_input(
 
 
 async def empty_text_input(
-        message: Message,
-        _widget: ManagedTextInput,
-        dialog_manager: DialogManager,
-        _error: ValueError
+    message: Message,
+    _widget: ManagedTextInput,
+    dialog_manager: DialogManager,
+    _error: ValueError,
 ):
     await message.answer("Тут же нет текста 🤔")
     await dialog_manager.switch_to(
@@ -178,9 +160,9 @@ async def empty_text_input(
 
 
 async def wrong_text_task_input(
-        message: Message,
-        _widget: MessageInput,
-        dialog_manager: DialogManager,
+    message: Message,
+    _widget: MessageInput,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Неправильный ввод текста задачи")
     await message.answer("Пожалуйста, отправь именно текстовое сообщение!")
@@ -191,16 +173,16 @@ async def wrong_text_task_input(
 
 
 async def update_dialog_data_from_result(
-        _start_data,
-        result,
-        dialog_manager: DialogManager,
+    _start_data,
+    result,
+    dialog_manager: DialogManager,
 ):
     logger.debug(
         "Передача result=%s из предыдущего диалога в диалог создания задачи",
         result,
     )
     if type(result) is dict:
-        dialog_manager.dialog_data.update(result),
+        (dialog_manager.dialog_data.update(result),)
         await dialog_manager.switch_to(
             state=CreateTaskDialogSG.add_task_window,
             show_mode=ShowMode.DELETE_AND_SEND,

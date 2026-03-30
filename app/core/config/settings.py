@@ -54,10 +54,7 @@ def load_config(path: str | None = None) -> Config:
     env = Env()
     env.read_env(path)
     return Config(
-        bot_settings=BotSettings(
-            token=env("BOT_TOKEN"),
-            owner_id=env("OWNER_ID")
-        ),
+        bot_settings=BotSettings(token=env("BOT_TOKEN"), owner_id=env("OWNER_ID")),
         pg_settings=PostgresSettings(
             db_schema=env("POSTGRES_SCHEMA"),
             db_driver=env("POSTGRES_DRIVER"),
@@ -75,10 +72,7 @@ def load_config(path: str | None = None) -> Config:
             password=env("REDIS_PASSWORD"),
             username=env("REDIS_USERNAME"),
         ),
-        log_settings=LogSettings(
-            level=env("LOG_LEVEL"),
-            format=env("LOG_FORMAT")
-        ),
+        log_settings=LogSettings(level=env("LOG_LEVEL"), format=env("LOG_FORMAT")),
     )
 
 

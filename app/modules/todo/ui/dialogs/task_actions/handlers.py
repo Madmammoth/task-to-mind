@@ -22,9 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 async def go_complete_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Изменение статуса на «Выполнена» задачи...")
     user_id = callback.from_user.id
@@ -40,13 +40,10 @@ async def go_complete_yes(
         task_data=task_data,
     )
 
-    await callback.message.answer(
-        f"Задача\n\n{task_title}\n\nуспешно выполнена!"
-    )
+    await callback.message.answer(f"Задача\n\n{task_title}\n\nуспешно выполнена!")
 
     logger.debug(
-        "Статус «Выполнена» присвоен задаче id=%d пользователем id=%d",
-        task_id, user_id
+        "Статус «Выполнена» присвоен задаче id=%d пользователем id=%d", task_id, user_id
     )
     await dialog_manager.switch_to(
         state=TaskActionsDialogSG.main_task_window,
@@ -55,9 +52,9 @@ async def go_complete_yes(
 
 
 async def go_not_complete_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Изменение статуса на «В работе» задачи...")
     user_id = callback.from_user.id
@@ -78,8 +75,7 @@ async def go_not_complete_yes(
     )
 
     logger.debug(
-        "Статус «В работе» присвоен задаче id=%d пользователем id=%d",
-        task_id, user_id
+        "Статус «В работе» присвоен задаче id=%d пользователем id=%d", task_id, user_id
     )
     await dialog_manager.switch_to(
         state=TaskActionsDialogSG.main_task_window,
@@ -88,9 +84,9 @@ async def go_not_complete_yes(
 
 
 async def go_cancel_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Изменение статуса на «Отменена» задачи...")
     user_id = callback.from_user.id
@@ -106,13 +102,10 @@ async def go_cancel_yes(
         task_data=task_data,
     )
 
-    await callback.message.answer(
-        f"Задача\n\n{task_title}\n\nуспешно отменена!"
-    )
+    await callback.message.answer(f"Задача\n\n{task_title}\n\nуспешно отменена!")
 
     logger.debug(
-        "Статус «Отменена» присвоен задаче id=%d пользователем id=%d",
-        task_id, user_id
+        "Статус «Отменена» присвоен задаче id=%d пользователем id=%d", task_id, user_id
     )
     await dialog_manager.switch_to(
         state=TaskActionsDialogSG.main_task_window,
@@ -121,9 +114,9 @@ async def go_cancel_yes(
 
 
 async def go_not_cancel_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Изменение статуса с «Отменена» на «В работе» задачи...")
     user_id = callback.from_user.id
@@ -144,8 +137,7 @@ async def go_not_cancel_yes(
     )
 
     logger.debug(
-        "Статус «В работе» присвоен задаче id=%d пользователем id=%d",
-        task_id, user_id
+        "Статус «В работе» присвоен задаче id=%d пользователем id=%d", task_id, user_id
     )
     await dialog_manager.switch_to(
         state=TaskActionsDialogSG.main_task_window,
@@ -154,10 +146,10 @@ async def go_not_cancel_yes(
 
 
 async def go_delete_task_yes_core(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
-        session: FromDishka[AsyncSession],
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+    session: FromDishka[AsyncSession],
 ):
     user_id = callback.from_user.id
     task_id = dialog_manager.dialog_data.get("task_id")
@@ -172,9 +164,7 @@ async def go_delete_task_yes_core(
             task_data=task_data,
         )
 
-        await callback.message.answer(
-            f"Задача\n\n{task_title}\n\nполностью удалена!"
-        )
+        await callback.message.answer(f"Задача\n\n{task_title}\n\nполностью удалена!")
 
         logger.debug("Задача id=%d удалена пользователем id=%d", task_id, user_id)
 
@@ -182,12 +172,12 @@ async def go_delete_task_yes_core(
         logger.exception(
             "При удалении задачи id=%d пользователем id=%d "
             "возникла непредвиденная ситуация: %r",
-            task_id, user_id, e,
+            task_id,
+            user_id,
+            e,
         )
 
-        await callback.message.answer(
-            "Что-то пошло не так."
-        )
+        await callback.message.answer("Что-то пошло не так.")
 
     await dialog_manager.done(
         show_mode=ShowMode.DELETE_AND_SEND,
@@ -198,12 +188,14 @@ go_delete_task_yes = inject(go_delete_task_yes_core)
 
 
 async def go_to_list_selection(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     user_id = callback.from_user.id
-    logger.debug("Переход пользователя id=%d к выбору списка при редактировании задачи", user_id)
+    logger.debug(
+        "Переход пользователя id=%d к выбору списка при редактировании задачи", user_id
+    )
     data = {
         "mode": ListSelectionMode.EDIT_TASK.value,
         "task_id": dialog_manager.dialog_data["task_id"],
@@ -211,7 +203,8 @@ async def go_to_list_selection(
     }
     logger.debug(
         "Запуск пользователем id=%d диалога выбора списка с data=%r",
-        user_id, data,
+        user_id,
+        data,
     )
     await dialog_manager.start(
         state=SelectListDialogSG.select_list_window,
@@ -220,8 +213,8 @@ async def go_to_list_selection(
 
 
 async def postpone(
-        _callback: CallbackQuery,
-        _widget: Button,
-        _dialog_manager: DialogManager,
+    _callback: CallbackQuery,
+    _widget: Button,
+    _dialog_manager: DialogManager,
 ):
     pass

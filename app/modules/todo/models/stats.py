@@ -6,9 +6,7 @@ from sqlalchemy.orm import mapped_column, Mapped
 from app.modules.todo.models import Base
 from app.core.db.base import TimestampMixin
 
-stats_counter = Annotated[
-    int, mapped_column(Integer, default=0, nullable=False)
-]
+stats_counter = Annotated[int, mapped_column(Integer, default=0, nullable=False)]
 
 
 class UserStats(Base, TimestampMixin):

@@ -10,8 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class LastActiveMiddleware(BaseMiddleware):
-    def __init__(self, session_pool, redis_client,
-                 interval_sec: int = 3600):
+    def __init__(self, session_pool, redis_client, interval_sec: int = 3600):
         self.session_pool = session_pool
         self.redis = redis_client
         self.interval = interval_sec
@@ -27,11 +26,8 @@ class LastActiveMiddleware(BaseMiddleware):
 
         if not last_update:
             asyncio.create_task(self._update_last_active(user_id))
-            await self.redis.set(
-                redis_key, "1", ex=self.interval)
-            logger.debug(
-                "last_active обновлён для пользователя id=%d", user_id
-            )
+            await self.redis.set(redis_key, "1", ex=self.interval)
+            logger.debug("last_active обновлён для пользователя id=%d", user_id)
 
         return await handler(event, data)
 
@@ -46,7 +42,7 @@ class LastActiveMiddleware(BaseMiddleware):
                 await session.commit()
             except Exception as e:
                 logger.exception(
-                    "Ошибка обновления last_active "
-                    "для пользователя id=%d: %s",
-                    user_id, e,
+                    "Ошибка обновления last_active для пользователя id=%d: %s",
+                    user_id,
+                    e,
                 )

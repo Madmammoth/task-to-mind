@@ -13,10 +13,10 @@ logger = logging.getLogger(__name__)
 
 
 async def correct_title_list_input(
-        message: Message,
-        _widget: ManagedTextInput,
-        dialog_manager: DialogManager,
-        _text: str,
+    message: Message,
+    _widget: ManagedTextInput,
+    dialog_manager: DialogManager,
+    _text: str,
 ):
     logger.debug("Переход в окно добавления списка")
     lists = dialog_manager.dialog_data.get("lists", {})
@@ -29,10 +29,12 @@ async def correct_title_list_input(
             show_mode=ShowMode.DELETE_AND_SEND,
         )
         return
-    dialog_manager.dialog_data.update({
-        "message_id": str(message.message_id),
-        "new_list_title": list_title,
-    })
+    dialog_manager.dialog_data.update(
+        {
+            "message_id": str(message.message_id),
+            "new_list_title": list_title,
+        }
+    )
     await dialog_manager.switch_to(
         state=CreateListDialogSG.add_list_window,
         show_mode=ShowMode.DELETE_AND_SEND,
@@ -40,10 +42,10 @@ async def correct_title_list_input(
 
 
 async def empty_title_input(
-        message: Message,
-        _widget: ManagedTextInput,
-        dialog_manager: DialogManager,
-        _error: ValueError
+    message: Message,
+    _widget: ManagedTextInput,
+    dialog_manager: DialogManager,
+    _error: ValueError,
 ):
     await message.answer("Тут же нет текста 🤔")
     await dialog_manager.switch_to(
@@ -53,9 +55,9 @@ async def empty_title_input(
 
 
 async def wrong_title_list_input(
-        message: Message,
-        _widget: MessageInput,
-        dialog_manager: DialogManager,
+    message: Message,
+    _widget: MessageInput,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Неправильный ввод названия списка")
     await message.answer("Пожалуйста, отправь именно текстовое сообщение!")
@@ -64,9 +66,7 @@ async def wrong_title_list_input(
 
 
 async def go_insert_in_list(
-        _callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager
+    _callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Вложение списка задач в другой список задач")
     dialog_manager.dialog_data["mode"] = "add_in_list"
@@ -76,9 +76,7 @@ async def go_insert_in_list(
 
 
 async def go_save_new_list(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Сохранение списка задач")
     session: AsyncSession = dialog_manager.middleware_data["session"]
@@ -111,19 +109,16 @@ async def go_save_new_list(
 
 
 async def clear_in_list(
-        _callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager
+    _callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Возврат статуса корневого списка для нового списка")
-    dialog_manager.dialog_data.update({"selected_list_id": None,
-                                       "selected_list_title": None})
+    dialog_manager.dialog_data.update(
+        {"selected_list_id": None, "selected_list_title": None}
+    )
 
 
 async def go_cancel_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
 ):
     logger.debug("Отмена создания списка")
     message_id = int(dialog_manager.dialog_data["message_id"])

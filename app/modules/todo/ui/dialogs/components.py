@@ -2,8 +2,7 @@ import logging
 
 from aiogram.types import Message
 from aiogram_dialog import DialogManager, ShowMode, Window
-from aiogram_dialog.widgets.input import MessageInput, ManagedTextInput, \
-    TextInput
+from aiogram_dialog.widgets.input import MessageInput, ManagedTextInput, TextInput
 
 from app.modules.todo.ui.dialogs.states import PredictSG
 
@@ -11,10 +10,10 @@ logger = logging.getLogger(__name__)
 
 
 async def default_text_input_handler(
-        message: Message,
-        _widget: ManagedTextInput,
-        dialog_manager: DialogManager,
-        _text: str,
+    message: Message,
+    _widget: ManagedTextInput,
+    dialog_manager: DialogManager,
+    _text: str,
 ):
     logger.debug("Переход к окну определения смысла сообщения пользователя")
     return_to = dialog_manager.current_context().state.state
@@ -31,9 +30,9 @@ async def default_text_input_handler(
 
 
 async def default_not_text_input_handler(
-        message: Message,
-        _widget: MessageInput,
-        dialog_manager: DialogManager,
+    message: Message,
+    _widget: MessageInput,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Реакция на нетекстовое сообщение пользователя")
     await message.answer("Пожалуйста, пользуйся кнопками 🙂")
@@ -43,11 +42,11 @@ async def default_not_text_input_handler(
 
 class WindowWithInput(Window):
     def __init__(
-            self,
-            *widgets,
-            text_input_handler=default_text_input_handler,
-            not_text_input_handler=default_not_text_input_handler,
-            **kwargs
+        self,
+        *widgets,
+        text_input_handler=default_text_input_handler,
+        not_text_input_handler=default_not_text_input_handler,
+        **kwargs,
     ):
         input_widgets = [
             TextInput(id="text_input", on_success=text_input_handler),
@@ -59,10 +58,7 @@ class WindowWithInput(Window):
 
 class WindowWithoutInput(Window):
     def __init__(
-            self,
-            *widgets,
-            not_text_input_handler=default_not_text_input_handler,
-            **kwargs
+        self, *widgets, not_text_input_handler=default_not_text_input_handler, **kwargs
     ):
         input_widget = MessageInput(not_text_input_handler)
         widgets = (*widgets, input_widget)

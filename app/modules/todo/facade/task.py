@@ -30,9 +30,9 @@ logger = logging.getLogger(__name__)
 
 
 async def add_task_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователя
@@ -64,9 +64,9 @@ async def add_task_with_stats_achievs_log(
 
 
 async def complete_task_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Обновляет базу данных при выполнении задачи
@@ -90,16 +90,14 @@ async def complete_task_with_stats_achievs_log(
             success=True,
             user_id=user_id,
             task_id=task_id,
-            extra={"old_list_id": list_id, "new_list_id": archive_list_id}
+            extra={"old_list_id": list_id, "new_list_id": archive_list_id},
         )
-        logger.debug(
-            "Обновлена база данных при выполнении задачи id=%d", task_id
-        )
+        logger.debug("Обновлена база данных при выполнении задачи id=%d", task_id)
     except Exception as e:
         logger.exception(
-            "Ошибка при обновлении базы данных "
-            "при выполнении задачи id=%d: %s",
-            task_id, e,
+            "Ошибка при обновлении базы данных при выполнении задачи id=%d: %s",
+            task_id,
+            e,
         )
         await log_activity(
             session,
@@ -111,9 +109,9 @@ async def complete_task_with_stats_achievs_log(
 
 
 async def not_complete_task_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Обновляет базу данных при возвращении задачи в работу
@@ -126,17 +124,15 @@ async def not_complete_task_with_stats_achievs_log(
     task_id = task_data.get("task_id")
     logger.debug(
         "Обновление базы данных при возвращении пользователем id=%d в работу задачи id=%d",
-        user_id, task_id,
+        user_id,
+        task_id,
     )
     try:
         await not_complete_task(session, task_id)
         list_id = task_data.get("selected_list_id")
-        previous_list_id = await get_previous_list_id(
-            session, task_id, list_id
-        )
+        previous_list_id = await get_previous_list_id(session, task_id, list_id)
         await change_list_for_task(session, task_id, list_id, previous_list_id)
-        await update_users_stats_achievs_on_task_uncompleted(session,
-                                                             task_data)
+        await update_users_stats_achievs_on_task_uncompleted(session, task_data)
         await log_activity(
             session,
             action="not_complete_task",
@@ -147,13 +143,16 @@ async def not_complete_task_with_stats_achievs_log(
         logger.debug(
             "Обновлена база данных при возвращении "
             "пользователем id=%d в работу задачи id=%d",
-            user_id, task_id
+            user_id,
+            task_id,
         )
     except Exception as e:
         logger.exception(
             "Ошибка при обновлении базы данных при возвращении "
             "пользователем id=%d в работу задачи id=%d: %s",
-            user_id, task_id, e,
+            user_id,
+            task_id,
+            e,
         )
         await log_activity(
             session,
@@ -165,9 +164,9 @@ async def not_complete_task_with_stats_achievs_log(
 
 
 async def cancel_task_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Обновляет базу данных при отмене задачи
@@ -177,8 +176,7 @@ async def cancel_task_with_stats_achievs_log(
     :return: None
     """
     logger.debug(
-        "Обновление базы данных при отмене пользователем id=%d задачи...",
-        user_id
+        "Обновление базы данных при отмене пользователем id=%d задачи...", user_id
     )
     task_id = task_data.get("task_id")
     logger.debug("...id=%d", task_id)
@@ -196,18 +194,20 @@ async def cancel_task_with_stats_achievs_log(
             task_id=task_id,
             old_value=task_data.get("status"),
             new_value=TaskStatusEnum.CANCELED,
-            extra={"old_list_id": list_id, "new_list_id": trash_list_id}
+            extra={"old_list_id": list_id, "new_list_id": trash_list_id},
         )
         logger.debug(
-            "Обновлена база данных при отмене пользователем id=%d "
-            "задачи id=%d",
-            user_id, task_id
+            "Обновлена база данных при отмене пользователем id=%d задачи id=%d",
+            user_id,
+            task_id,
         )
     except Exception as e:
         logger.exception(
             "Ошибка при обновлении базы данных при отмене "
             "пользователем id=%d задачи id=%d: %s",
-            user_id, task_id, e,
+            user_id,
+            task_id,
+            e,
         )
         await log_activity(
             session,
@@ -221,9 +221,9 @@ async def cancel_task_with_stats_achievs_log(
 
 
 async def not_cancel_task_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Обновляет базу данных при возвращении задачи в работу после отмены
@@ -234,21 +234,17 @@ async def not_cancel_task_with_stats_achievs_log(
     :return: None
     """
     logger.debug(
-        "Обновление базы данных при возвращении "
-        "пользователем id=%d в работу задачи...",
-        user_id
+        "Обновление базы данных при возвращении пользователем id=%d в работу задачи...",
+        user_id,
     )
     task_id = task_data.get("task_id")
     logger.debug("...id=%d", task_id)
     try:
         await not_cancel_task(session, task_id)
         list_id = task_data.get("selected_list_id")
-        previous_list_id = await get_previous_list_id(
-            session, task_id, list_id
-        )
+        previous_list_id = await get_previous_list_id(session, task_id, list_id)
         await change_list_for_task(session, task_id, list_id, previous_list_id)
-        await update_users_stats_achievs_on_task_uncanceled(session,
-                                                            task_data)
+        await update_users_stats_achievs_on_task_uncanceled(session, task_data)
         await log_activity(
             session,
             action="not_cancel_task",
@@ -261,13 +257,16 @@ async def not_cancel_task_with_stats_achievs_log(
         logger.debug(
             "Обновлена база данных при возвращении "
             "пользователем id=%d в работу задачи id=%d",
-            user_id, task_id
+            user_id,
+            task_id,
         )
     except Exception as e:
         logger.exception(
             "Ошибка при обновлении базы данных при возвращении "
             "пользователем id=%d в работу задачи id=%d: %s",
-            user_id, task_id, e,
+            user_id,
+            task_id,
+            e,
         )
         await log_activity(
             session,
@@ -281,9 +280,9 @@ async def not_cancel_task_with_stats_achievs_log(
 
 
 async def delete_task_with_log(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict,
 ):
     """
     Обновляет базу данных при удалении задачи
@@ -295,7 +294,8 @@ async def delete_task_with_log(
     task_id = task_data.get("task_id")
     logger.debug(
         "Обновление базы данных при удалении пользователем id=%d задачи id=%d",
-        user_id, task_id,
+        user_id,
+        task_id,
     )
     async with session.begin():
         await db_delete_task(session, task_id)
@@ -307,21 +307,25 @@ async def delete_task_with_log(
         )
         logger.debug(
             "Обновлена база данных при удалении пользователем id=%d задачи id=%d",
-            user_id, task_id
+            user_id,
+            task_id,
         )
 
 
 async def change_list_for_task_with_log(
-        session: AsyncSession,
-        user_id: int,
-        task_id: int,
-        old_list_id: int,
-        new_list_id: int,
+    session: AsyncSession,
+    user_id: int,
+    task_id: int,
+    old_list_id: int,
+    new_list_id: int,
 ):
     logger.debug(
         "Обновление базы данны при изменении для пользователя id=%d "
         "у задачи id=%d списка с id=%d на id=%d",
-        user_id, task_id, old_list_id, new_list_id
+        user_id,
+        task_id,
+        old_list_id,
+        new_list_id,
     )
     try:
         await change_list_for_task(session, task_id, old_list_id, new_list_id)
@@ -337,13 +341,20 @@ async def change_list_for_task_with_log(
         logger.debug(
             "Обновлена база данных при изменении для пользователя id=%d "
             "у задачи id=%d списка с id=%d на id=%d",
-            user_id, task_id, old_list_id, new_list_id
+            user_id,
+            task_id,
+            old_list_id,
+            new_list_id,
         )
     except Exception as e:
         logger.exception(
             "Ошибка при обновлении базы данных при изменении для "
             "пользователя id=%d у задачи id=%d списка с id=%d на id=%d: %s",
-            user_id, task_id, old_list_id, new_list_id, e
+            user_id,
+            task_id,
+            old_list_id,
+            new_list_id,
+            e,
         )
         await log_activity(
             session,

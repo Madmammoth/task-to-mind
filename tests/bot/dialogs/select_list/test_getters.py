@@ -32,9 +32,7 @@ async def test_lists_getter_window_contract(monkeypatch, fake_dialog_manager):
     fake_lists = {button["list_id"]: button["list_title"] for button in fake_buttons}
 
     fake_scenario = Mock()
-    fake_scenario.get_lists = AsyncMock(
-        return_value=(fake_buttons, fake_lists)
-    )
+    fake_scenario.get_lists = AsyncMock(return_value=(fake_buttons, fake_lists))
 
     monkeypatch.setattr(
         "app.modules.todo.ui.dialogs.select_list.getters.get_select_list_scenario",
@@ -76,7 +74,9 @@ async def test_lists_getter_allows_empty_buttons(monkeypatch, fake_dialog_manage
 
 
 @pytest.mark.asyncio
-async def test_lists_getter_missing_buttons_is_invalid(monkeypatch, fake_dialog_manager):
+async def test_lists_getter_missing_buttons_is_invalid(
+    monkeypatch, fake_dialog_manager
+):
     fake_scenario = Mock()
     fake_scenario.get_lists = AsyncMock(return_value=(None, {}))
 

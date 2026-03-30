@@ -9,10 +9,10 @@ logger = logging.getLogger(__name__)
 
 
 async def log_activity(
-        session: AsyncSession,
-        action: str,
-        success: bool = True,
-        **kwargs,
+    session: AsyncSession,
+    action: str,
+    success: bool = True,
+    **kwargs,
 ):
     """
     Запись логов действий пользователя

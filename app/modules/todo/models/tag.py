@@ -1,6 +1,4 @@
-from sqlalchemy import (
-    UniqueConstraint, Integer, String, ForeignKey, BigInteger
-)
+from sqlalchemy import UniqueConstraint, Integer, String, ForeignKey, BigInteger
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.base import Base, TimestampMixin, CreatedAtMixin
@@ -9,9 +7,7 @@ from app.core.db.base import Base, TimestampMixin, CreatedAtMixin
 class Tag(Base, TimestampMixin):
     __tablename__ = "tags"
     __table_args__ = (
-        UniqueConstraint(
-            "tag_title", "created_by", name="uq_tag_title_created"
-        ),
+        UniqueConstraint("tag_title", "created_by", name="uq_tag_title_created"),
     )
 
     tag_id: Mapped[int] = mapped_column(Integer, primary_key=True)

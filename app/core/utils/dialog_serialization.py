@@ -44,7 +44,7 @@ def from_dialog_safe(value):
         safe_dict = {}
         for k, v in value.items():
             if k.startswith("__int__"):
-                key = int(k[len("__int__"):])
+                key = int(k[len("__int__") :])
             else:
                 key = k
             safe_dict[key] = from_dialog_safe(v)

@@ -5,7 +5,13 @@ from typing import Tuple, Any, cast, Iterable, Sequence
 logger = logging.getLogger(__name__)
 
 CHILD_CONTAINERS = (
-    "buttons", "children", "widgets", "items", "rows", "columns", "inputs"
+    "buttons",
+    "children",
+    "widgets",
+    "items",
+    "rows",
+    "columns",
+    "inputs",
 )
 
 
@@ -39,8 +45,7 @@ def _get_widget_id(widget: Any) -> str | None:
 
 
 def iter_widgets_with_ui_path(
-        widget: Any,
-        path: Tuple[str, ...] = ()
+    widget: Any, path: Tuple[str, ...] = ()
 ) -> Iterable[Tuple[Any, Tuple[str, ...]]]:
     if widget is None:
         return
@@ -73,13 +78,11 @@ def iter_widgets_with_ui_path(
 
 
 def collect_window_widget_ids(
-        window: Any,
+    window: Any,
 ) -> dict[str, list[Tuple[str, ...]]]:
     seen: dict[str, list[Tuple[str, ...]]] = defaultdict(list)
     roots = []
-    for attribute in (
-            "text", "keyboard", "on_message", "media", "link_preview"
-    ):
+    for attribute in ("text", "keyboard", "on_message", "media", "link_preview"):
         root = getattr(window, attribute, None)
         if root is not None:
             roots.append(root)
@@ -110,9 +113,7 @@ def validate_unique_ids_in_window(window: Any) -> None:
     lines = []
     for widget_id, paths in duplicates.items():
         state = getattr(window, "state", "unknown")
-        lines.append(
-            f"widget_id '{widget_id}' duplicated in window {state}:"
-        )
+        lines.append(f"widget_id '{widget_id}' duplicated in window {state}:")
         for path in paths:
             lines.append("  " + " > ".join(path))
     raise DuplicateWidgetIdError("\n".join(lines))
@@ -128,9 +129,7 @@ def validate_dialog(dialog: Any) -> None:
 
 
 def validate_dialogs(all_dialogs: Sequence[Any]) -> None:
-    logger.debug(
-        "Starting validation of unique widget IDs within windows of dialogs"
-    )
+    logger.debug("Starting validation of unique widget IDs within windows of dialogs")
     errors = []
     for dialog in all_dialogs:
         try:
@@ -143,6 +142,5 @@ def validate_dialogs(all_dialogs: Sequence[Any]) -> None:
         raise DialogsValidationError("\n\n".join(errors))
 
     logger.debug(
-        "Completed validation: "
-        "unique widget IDs confirmed within dialog windows"
+        "Completed validation: unique widget IDs confirmed within dialog windows"
     )

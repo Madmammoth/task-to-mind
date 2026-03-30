@@ -15,10 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 async def select_list_core(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
-        session: FromDishka[AsyncSession],
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
+    session: FromDishka[AsyncSession],
 ):
     sub_manager = cast(SubManager, dialog_manager)
     dialog_manager = sub_manager.manager
@@ -27,7 +27,9 @@ async def select_list_core(
     mode = ListSelectionMode(dialog_manager.start_data["mode"])
     logger.debug(
         "Выбор списка id=%d пользователем id=%d в режиме mode=%r",
-        list_id, user_id, mode.value,
+        list_id,
+        user_id,
+        mode.value,
     )
 
     scenario = get_select_list_scenario(mode)
@@ -42,7 +44,9 @@ async def select_list_core(
 
     logger.debug(
         "Пользователем id=%d в режиме mode=%r выбран список с result=%r",
-        user_id, mode.value, result,
+        user_id,
+        mode.value,
+        result,
     )
 
 

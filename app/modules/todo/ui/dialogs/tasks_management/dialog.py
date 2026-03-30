@@ -12,7 +12,10 @@ from aiogram_dialog.widgets.text import Const, Format
 
 from app.modules.todo.ui.dialogs.common.handlers import update_dialog_data_from_result
 from app.modules.todo.ui.dialogs.components import WindowWithInput
-from app.modules.todo.ui.dialogs.states import TasksManagementDialogSG, CreateTaskDialogSG
+from app.modules.todo.ui.dialogs.states import (
+    TasksManagementDialogSG,
+    CreateTaskDialogSG,
+)
 from app.modules.todo.ui.dialogs.tasks_management.getters import (
     get_all_tasks,
     get_tasks_in_trash,
@@ -33,7 +36,7 @@ tasks_management_dialog = Dialog(
                 ),
                 id="tasks_search",
                 item_id_getter=lambda item: item["task_id"],
-                items="task_buttons"
+                items="task_buttons",
             ),
             id="scroll_tasks_search",
             width=1,
@@ -47,12 +50,12 @@ tasks_management_dialog = Dialog(
         SwitchTo(
             text=Const("Архив"),
             id="archive",
-            state=TasksManagementDialogSG.archive_window
+            state=TasksManagementDialogSG.archive_window,
         ),
         SwitchTo(
             text=Const("🗑 Корзина"),
             id="trash",
-            state=TasksManagementDialogSG.trash_window
+            state=TasksManagementDialogSG.trash_window,
         ),
         Cancel(
             text=Const("🔙 Назад"),
@@ -73,7 +76,7 @@ tasks_management_dialog = Dialog(
                 ),
                 id="tasks_search",
                 item_id_getter=lambda item: item["task_id"],
-                items="task_buttons"
+                items="task_buttons",
             ),
             id="scroll_tasks_search",
             width=1,
@@ -84,8 +87,8 @@ tasks_management_dialog = Dialog(
             id="back",
             state=TasksManagementDialogSG.main_tasks_window,
         ),
-        getter = get_tasks_in_trash,
-        state = TasksManagementDialogSG.trash_window,
+        getter=get_tasks_in_trash,
+        state=TasksManagementDialogSG.trash_window,
     ),
     WindowWithInput(
         Const("Выполненные задачи:"),
@@ -99,7 +102,7 @@ tasks_management_dialog = Dialog(
                 ),
                 id="tasks_search",
                 item_id_getter=lambda item: item["task_id"],
-                items="task_buttons"
+                items="task_buttons",
             ),
             id="scroll_tasks_search",
             width=1,
@@ -110,8 +113,8 @@ tasks_management_dialog = Dialog(
             id="back",
             state=TasksManagementDialogSG.main_tasks_window,
         ),
-        getter = get_tasks_in_archive,
-        state = TasksManagementDialogSG.archive_window,
+        getter=get_tasks_in_archive,
+        state=TasksManagementDialogSG.archive_window,
     ),
     on_process_result=update_dialog_data_from_result,
 )
