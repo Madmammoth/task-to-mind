@@ -1,6 +1,6 @@
 import logging
 from collections import defaultdict
-from typing import Tuple, Any
+from typing import Tuple, Any, cast, Iterable, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -17,12 +17,12 @@ class DialogsValidationError(RuntimeError):
     pass
 
 
-def _get_widget_id(widget) -> str | None:
+def _get_widget_id(widget: Any) -> str | None:
     for attribute in ("widget_id", "id", "name", "widget_name"):
         value = getattr(widget, attribute, None)
         if value is not None:
             logger.info("return value=%r", value)
-            return value
+            return cast(str, value)
 
     for method in ("get_widget_id", "get_id"):
         current_function = getattr(widget, method, None)
@@ -33,12 +33,15 @@ def _get_widget_id(widget) -> str | None:
                 continue
             if value is not None:
                 logger.info("return value=%r", value)
-                return value
+                return cast(str, value)
 
     return None
 
 
-def iter_widgets_with_ui_path(widget, path: Tuple[str, ...] = ()):
+def iter_widgets_with_ui_path(
+        widget: Any,
+        path: Tuple[str, ...] = ()
+) -> Iterable[Tuple[Any, Tuple[str, ...]]]:
     if widget is None:
         return
 
@@ -70,9 +73,9 @@ def iter_widgets_with_ui_path(widget, path: Tuple[str, ...] = ()):
 
 
 def collect_window_widget_ids(
-        window,
-) -> dict[str, list[Tuple[Any, Any, Tuple[str, ...]]]]:
-    seen = defaultdict(list)
+        window: Any,
+) -> dict[str, list[Tuple[str, ...]]]:
+    seen: dict[str, list[Tuple[str, ...]]] = defaultdict(list)
     roots = []
     for attribute in (
             "text", "keyboard", "on_message", "media", "link_preview"
@@ -95,7 +98,7 @@ def collect_window_widget_ids(
     return seen
 
 
-def validate_unique_ids_in_window(window):
+def validate_unique_ids_in_window(window: Any) -> None:
     duplicates = {
         widget_id: paths
         for widget_id, paths in collect_window_widget_ids(window).items()
@@ -106,24 +109,25 @@ def validate_unique_ids_in_window(window):
 
     lines = []
     for widget_id, paths in duplicates.items():
+        state = getattr(window, "state", "unknown")
         lines.append(
-            f"widget_id '{widget_id}' duplicated in window {window.state}:"
+            f"widget_id '{widget_id}' duplicated in window {state}:"
         )
         for path in paths:
             lines.append("  " + " > ".join(path))
     raise DuplicateWidgetIdError("\n".join(lines))
 
 
-def validate_dialog(dialog):
+def validate_dialog(dialog: Any) -> None:
     windows = getattr(dialog, "windows", {})
 
-    for state, window in windows.items():
+    for _, window in windows.items():
         validate_unique_ids_in_window(window)
 
     return None
 
 
-def validate_dialogs(all_dialogs):
+def validate_dialogs(all_dialogs: Sequence[Any]) -> None:
     logger.debug(
         "Starting validation of unique widget IDs within windows of dialogs"
     )
