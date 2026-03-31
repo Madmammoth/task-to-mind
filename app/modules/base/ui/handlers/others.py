@@ -9,7 +9,7 @@ others_router = Router()
 
 
 @others_router.message()
-async def other_msgs_process(message: Message):
+async def other_msgs_process(message: Message) -> None:
     logger.debug("Апдейт здесь")
     await message.reply(
         "Упс! Как ты вообще здесь оказался?!\n\n Попробуй нажать /start"
