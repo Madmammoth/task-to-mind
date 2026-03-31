@@ -65,10 +65,7 @@ class TaskList(Base, TimestampMixin):
     tasks = association_proxy("task_links", "task")
 
     def __repr__(self) -> str:
-        return (
-            f"<TaskList id={self.list_id}, shared={self.is_shared}, "
-            f"title={self.title[:20]!r}>"
-        )
+        return f"<TaskList id={self.list_id}, title={self.title[:20]!r}>"
 
 
 class ListAccess(Base, TimestampMixin):
@@ -120,7 +117,7 @@ class ListAccess(Base, TimestampMixin):
         foreign_keys=[granted_by],
     )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"<ListAccess user_id={self.user_id}, list_id={self.list_id}, "
             f"role={self.role.value}>"
