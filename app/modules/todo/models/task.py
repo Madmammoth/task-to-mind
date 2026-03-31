@@ -178,7 +178,7 @@ class TaskAccess(Base, TimestampMixin):
         foreign_keys=[granted_by],
     )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"<TaskAccess user_id={self.user_id}, task_id={self.task_id}, "
             f"role={self.role.value}>"
