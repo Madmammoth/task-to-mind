@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import Integer, ForeignKey, BigInteger, DateTime, Enum, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -58,7 +59,7 @@ class ActivityLog(Base, CreatedAtMixin):
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
     new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
-    extra: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    extra: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     success: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     user = relationship("User", back_populates="activity_logs")
@@ -72,7 +73,7 @@ class RecurrenceRule(Base, TimestampMixin):
     rule_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     frequency: Mapped[str | None] = mapped_column(String(20), nullable=True)
     interval: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    pattern: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    pattern: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     tasks = relationship("Task", back_populates="recurrence_rules")
