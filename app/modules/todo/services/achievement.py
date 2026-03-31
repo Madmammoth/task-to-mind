@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
@@ -14,8 +15,8 @@ logger = logging.getLogger(__name__)
 async def update_stats_achievs_on_task_added(
     session: AsyncSession,
     user_id: int,
-    task_data: dict,
-):
+    task_data: dict[str, Any],
+) -> None:
     """
     Проверяет и обновляет достижения
     при добавлении задачи
@@ -25,14 +26,13 @@ async def update_stats_achievs_on_task_added(
     """
     logger.debug("Entering update_stats_achievs_on_task_added...")
     try:
-        priority_column = f"{
-            task_data.get('priority', LevelEnum.LOW).value.lower()
-        }_priority_tasks_created"
-        urgency_column = f"{
-            task_data.get('urgency', LevelEnum.LOW).value.lower()
-        }_urgency_tasks_created"
+        priority_val = str(task_data.get("priority", LevelEnum.LOW)).lower()
+        urgency_val = str(task_data.get("urgency", LevelEnum.LOW)).lower()
 
-        stmt_upsert_stats = upsert(UserStats).values(
+        priority_column = f"{priority_val}_priority_tasks_created"
+        urgency_column = f"{urgency_val}_urgency_tasks_created"
+
+        stmt_upsert_stats: Any = upsert(UserStats).values(
             user_id=user_id,
             tasks_created=1,
             recurring_tasks_created=int(task_data.get("is_recurring", False)),
