@@ -1,5 +1,5 @@
 import logging
-from typing import Sequence
+from typing import Sequence, Any
 
 from sqlalchemy import select, Row, func, and_, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,9 @@ from app.modules.todo.models import SystemListTypeEnum
 logger = logging.getLogger(__name__)
 
 
-async def create_default_lists_for_user(session: AsyncSession, telegram_id: int):
+async def create_default_lists_for_user(
+    session: AsyncSession, telegram_id: int
+) -> None:
     titles = [
         ("Корзина", SystemListTypeEnum.TRASH),
         ("Входящие", SystemListTypeEnum.INBOX),
@@ -41,7 +43,7 @@ async def create_default_lists_for_user(session: AsyncSession, telegram_id: int)
 async def fetch_user_lists_raw(
     session: AsyncSession,
     user_id: int,
-) -> Sequence[Row]:
+) -> Sequence[Row[Any]]:
     """
     Возвращает списки пользователя
     :param session: сессия СУБД
@@ -71,7 +73,7 @@ async def create_list_access(
     user_id: int,
     parent_id: int | None,
     position: int,
-):
+) -> ListAccess:
     list_access = ListAccess(
         list_id=list_id,
         user_id=user_id,
@@ -124,7 +126,7 @@ async def get_user_sub_lists_in_list(
     session: AsyncSession,
     user_id: int,
     list_id: int,
-):
+) -> Sequence[TaskList]:
     """
     Запрос подсписков в списке задач
     :param session: сессия СУБД
@@ -167,7 +169,7 @@ async def db_delete_list(
     session: AsyncSession,
     user_id: int,
     list_id: int,
-):
+) -> None:
     logger.debug(
         "Удаление списка id=%d пользователя id=%d",
         list_id,
@@ -196,7 +198,7 @@ async def db_delete_list(
 async def get_user_trash_list_id(
     session: AsyncSession,
     user_id: int,
-):
+) -> int | None:
     logger.debug("Получение id Корзины пользователя id=%d", user_id)
 
     stmt = (
@@ -217,7 +219,7 @@ async def get_user_trash_list_id(
 async def get_user_archive_list_id(
     session: AsyncSession,
     user_id: int,
-):
+) -> int | None:
     logger.debug("Получение id Архива пользователя id=%d", user_id)
 
     stmt = (
@@ -239,7 +241,7 @@ async def get_previous_list_id(
     session: AsyncSession,
     task_id: int,
     list_id: int,
-):
+) -> int | None:
     logger.debug("Получение id предыдущего списка для задачи id=%d", task_id)
 
     stmt = select(TaskInList.previous_list_id).where(
@@ -258,7 +260,7 @@ async def change_parent_list(
     session: AsyncSession,
     list_id: int,
     new_parent_list_id: int,
-):
+) -> None:
     logger.debug(
         "Изменение у списка id=%d родительского списка на id=%d",
         list_id,
