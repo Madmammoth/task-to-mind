@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,8 +13,8 @@ async def log_activity(
     session: AsyncSession,
     action: str,
     success: bool = True,
-    **kwargs,
-):
+    **kwargs: Any,
+) -> None:
     """
     Запись логов действий пользователя
     :param session: сессия СУБД
