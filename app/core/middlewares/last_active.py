@@ -15,20 +15,20 @@ logger = logging.getLogger(__name__)
 
 class LastActiveMiddleware(BaseMiddleware):
     def __init__(
-            self,
-            session_pool: async_sessionmaker[AsyncSession],
-            redis_client: Redis,
-            interval_sec: int = 3600,
+        self,
+        session_pool: async_sessionmaker[AsyncSession],
+        redis_client: Redis,
+        interval_sec: int = 3600,
     ) -> None:
         self.session_pool = session_pool
         self.redis = redis_client
         self.interval = interval_sec
 
     async def __call__(
-            self,
-            handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
-            event: TelegramObject,
-            data: dict[str, Any],
+        self,
+        handler: Callable[[TelegramObject, dict[str, Any]], Awaitable[Any]],
+        event: TelegramObject,
+        data: dict[str, Any],
     ) -> Any:
         user = data.get("event_from_user")
         if not user or not hasattr(user, "id"):
