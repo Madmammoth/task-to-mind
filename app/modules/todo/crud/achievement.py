@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Sequence
 
 from sqlalchemy import select, func, delete
 from sqlalchemy.dialects.postgresql import insert as upsert
@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 
 async def get_achievements_by_categories(
     session: AsyncSession,
-    categories: list,
-):
+    categories: list[str],
+) -> Sequence[Achievement]:
     logger.debug("Получение достижений по категориям %s", categories)
     result = await session.execute(
         select(Achievement).where(Achievement.category.in_(categories))
@@ -32,7 +32,7 @@ async def get_achievements_by_categories(
 async def get_user_achievements(
     session: AsyncSession,
     user_id: int,
-):
+) -> dict[int, UserAchievement]:
     logger.debug(
         "Получение связей user_achievement пользователя id=%d",
         user_id,
@@ -96,8 +96,8 @@ def get_user_achievements_updates(
 async def upsert_user_achievements(
     session: AsyncSession,
     user_id: int,
-    updates: list[dict],
-):
+    updates: list[dict[str, Any]],
+) -> None:
     logger.debug(
         "Вставка связей %s user_achievement пользователя id=%d",
         updates,
@@ -172,8 +172,8 @@ def get_user_achievements_rollback_updates(
 async def rollback_user_achievements(
     session: AsyncSession,
     user_id: int,
-    updates: list[dict],
-):
+    updates: list[dict[str, Any]],
+) -> None:
     logger.debug(
         "Откат связей %s user_achievement пользователя id=%d",
         updates,
