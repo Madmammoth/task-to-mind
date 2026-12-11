@@ -13,6 +13,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/.venv/bin:$PATH"
 WORKDIR /app
 COPY --from=builder /build/.venv /.venv
-COPY docker-entrypoint.sh main.py alembic.ini ./
-COPY app ./app/
+COPY docker-entrypoint.sh alembic.ini ./
+COPY . .
 CMD ["./docker-entrypoint.sh"]
