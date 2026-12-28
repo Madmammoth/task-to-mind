@@ -1,16 +1,31 @@
 """Wait for a dependency under the entrypoint's per-service timeout."""
 
 import sys
-import time
+from time import sleep
 
 import psycopg
 import redis
-from psycopg import pq
 from psycopg.conninfo import make_conninfo
 from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 from app.core.config.settings import config
+
+
+def is_postgres_config_error(error: psycopg.OperationalError) -> bool:
+    if error.sqlstate:
+        return error.sqlstate.startswith("28") or error.sqlstate == "3D000"
+
+    # libpq can omit SQLSTATE during connection setup. Only fail fast on
+    # recognizable diagnostics. Unknown failures get the bounded retry.
+    message = str(error)
+    return (
+        "password authentication failed for user" in message
+        or "no password supplied" in message
+        or "no pg_hba.conf entry" in message
+        or ('database "' in message and '" does not exist' in message)
+        or ('role "' in message and '" does not exist' in message)
+    )
 
 
 def wait_for_postgres() -> None:
@@ -23,15 +38,17 @@ def wait_for_postgres() -> None:
         password=pg.password.get_secret_value(),
         connect_timeout=2,
     )
-    # libpq can report a ready server even when it rejects our credentials.
-    while pq.PGconn.ping(conninfo.encode()) in (pq.Ping.NO_RESPONSE, pq.Ping.REJECT):
-        time.sleep(1)
-
-    try:
-        with psycopg.connect(conninfo) as connection:
-            connection.execute("SELECT 1")
-    except psycopg.OperationalError:
-        sys.exit("PostgreSQL connection failed: check database, user and password")
+    while True:
+        try:
+            with psycopg.connect(conninfo) as connection:
+                connection.execute("SELECT 1")
+            return
+        except psycopg.OperationalError as error:
+            if is_postgres_config_error(error):
+                sys.exit(
+                    "PostgreSQL connection failed: check database, user and password"
+                )
+            sleep(1)
 
 
 def wait_for_redis() -> None:
@@ -53,7 +70,7 @@ def wait_for_redis() -> None:
         except redis.AuthenticationError:
             sys.exit("Redis authentication failed")
         except (redis.ConnectionError, redis.TimeoutError):
-            time.sleep(1)
+            sleep(1)
 
 
 if __name__ == "__main__":

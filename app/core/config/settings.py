@@ -1,5 +1,5 @@
 from environs import Env
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 from sqlalchemy import URL
 
 
@@ -13,7 +13,7 @@ class PostgresSettings(BaseModel):
     db_driver: str
     db_name: str
     host: str
-    port: int
+    port: int = Field(ge=1, le=65535)
     user: SecretStr
     password: SecretStr
     is_echo: bool
@@ -33,7 +33,7 @@ class PostgresSettings(BaseModel):
 class RedisSettings(BaseModel):
     db: int
     host: str
-    port: int
+    port: int = Field(ge=1, le=65535)
     password: SecretStr
     username: str
 
