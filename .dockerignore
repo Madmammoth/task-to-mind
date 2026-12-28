@@ -10,3 +10,15 @@ tests
 .resources
 *.pyc
 *.pyo
+scripts
+.github
+.codex
+.agents
+.aws
+.mypy_cache
+.ruff_cache
+.postgres_data
+.redis_data
+.pgadmin_data
+**/.env
+**/.env.*

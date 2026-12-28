@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:18.0-alpine
+    environment:
+      POSTGRES_DB: smoke
+      POSTGRES_USER: smoke
+      POSTGRES_PASSWORD: smoke
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--requirepass", "smoke"]
+    volumes:
+      - redisdata:/data
+
+  bot:
+    build: .
+    environment:
+      BOT_TOKEN: "123456:smoke"
+      OWNER_ID: "1"
+      POSTGRES_SCHEMA: postgresql
+      POSTGRES_DRIVER: psycopg
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: smoke
+      POSTGRES_USER: smoke
+      POSTGRES_PASSWORD: smoke
+      POSTGRES_IS_ECHO: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DATABASE: "0"
+      REDIS_USERNAME: default
+      REDIS_PASSWORD: smoke
+      LOG_LEVEL: INFO
+      LOG_FORMAT: "%(message)s"
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:
