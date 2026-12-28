@@ -12,9 +12,9 @@ logger = logging.getLogger(__name__)
 
 
 async def go_create_task(
-        _callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    _callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Переход в диалог создания задачи")
     message_id = dialog_manager.dialog_data.get("message_id")
@@ -31,9 +31,9 @@ async def go_create_task(
 
 
 async def go_create_list(
-        _callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    _callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Переход в диалог создания списка")
     message_id = dialog_manager.dialog_data.get("message_id")
@@ -47,9 +47,9 @@ async def go_create_list(
 
 
 async def go_cancel(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Случайное сообщение пользователя")
     message_id = dialog_manager.dialog_data.get("message_id")
@@ -62,51 +62,32 @@ async def go_cancel(
 
 
 async def go_settings(
-        callback: CallbackQuery,
-        _widget: Button,
-        _dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, _dialog_manager: DialogManager
 ):
-    logger.debug(
-        "Заглушка-переход в окно настроек. Функция %s",
-        go_settings.__name__
-    )
-    await callback.answer(
-        "Когда-нибудь тут будет переход в настройки бота"
-    )
+    logger.debug("Заглушка-переход в окно настроек. Функция %s", go_settings.__name__)
+    await callback.answer("Когда-нибудь тут будет переход в настройки бота")
 
 
 async def go_features(
-        callback: CallbackQuery,
-        _widget: Button,
-        _dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, _dialog_manager: DialogManager
 ):
     logger.debug(
-        "Заглушка-переход в окно возможностей бота. Функция %s",
-        go_features.__name__
+        "Заглушка-переход в окно возможностей бота. Функция %s", go_features.__name__
     )
-    await callback.answer(
-        "Когда-нибудь тут будет переход к описанию возможностей бота"
-    )
+    await callback.answer("Когда-нибудь тут будет переход к описанию возможностей бота")
 
 
 async def go_support(
-        callback: CallbackQuery,
-        _widget: Button,
-        _dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, _dialog_manager: DialogManager
 ):
     logger.debug(
-        "Заглушка-переход в окно технической поддержки. Функция %s",
-        go_support.__name__
+        "Заглушка-переход в окно технической поддержки. Функция %s", go_support.__name__
     )
-    await callback.answer(
-        "Когда-нибудь тут будет соединение с технической поддержкой"
-    )
+    await callback.answer("Когда-нибудь тут будет соединение с технической поддержкой")
 
 
 async def on_predict_dialog_process_result(
-        _start_data,
-        result: dict,
-        dialog_manager: DialogManager
+    _start_data, result: dict, dialog_manager: DialogManager
 ):
     logger.debug("Выполнение действий при закрытии предыдущего диалога")
     logger.debug("result=%s", result)

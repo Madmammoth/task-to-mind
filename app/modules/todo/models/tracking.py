@@ -1,16 +1,15 @@
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import (
-    Integer, ForeignKey, BigInteger, DateTime, Enum, String, Text
-)
+from sqlalchemy import Integer, ForeignKey, BigInteger, DateTime, Enum, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin, CreatedAtMixin
 from .enums import ReminderStatusEnum
 
 
-class Reminder(Base, make_timestamp_mixin()):
+class Reminder(Base, TimestampMixin):
     __tablename__ = "reminders"
 
     reminder_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -23,9 +22,7 @@ class Reminder(Base, make_timestamp_mixin()):
         ForeignKey("users.telegram_id", ondelete="CASCADE"),
         nullable=False,
     )
-    remind_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    remind_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     recurrence_rule_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("recurrence_rules.rule_id", ondelete="SET NULL")
     )
@@ -37,12 +34,10 @@ class Reminder(Base, make_timestamp_mixin()):
 
     user = relationship("User", back_populates="reminders")
     task = relationship("Task", back_populates="reminders")
-    recurrence_rules = relationship(
-        "RecurrenceRule", back_populates="reminders"
-    )
+    recurrence_rules = relationship("RecurrenceRule", back_populates="reminders")
 
 
-class ActivityLog(Base, make_timestamp_mixin(include_updated=False)):
+class ActivityLog(Base, CreatedAtMixin):
     __tablename__ = "activity_logs"
 
     log_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -64,32 +59,22 @@ class ActivityLog(Base, make_timestamp_mixin(include_updated=False)):
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
     new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
-    extra: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    extra: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     success: Mapped[bool] = mapped_column(default=False, nullable=False)
 
-    user = relationship(
-        "User", back_populates="activity_logs"
-    )
-    tasklist = relationship(
-        "TaskList", back_populates="activity_logs"
-    )
-    task = relationship(
-        "Task", back_populates="activity_logs"
-    )
+    user = relationship("User", back_populates="activity_logs")
+    tasklist = relationship("TaskList", back_populates="activity_logs")
+    task = relationship("Task", back_populates="activity_logs")
 
 
-class RecurrenceRule(Base, make_timestamp_mixin()):
+class RecurrenceRule(Base, TimestampMixin):
     __tablename__ = "recurrence_rules"
 
     rule_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     frequency: Mapped[str | None] = mapped_column(String(20), nullable=True)
     interval: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    pattern: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    pattern: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     end_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    tasks = relationship(
-        "Task", back_populates="recurrence_rules"
-    )
-    reminders = relationship(
-        "Reminder", back_populates="recurrence_rules"
-    )
+    tasks = relationship("Task", back_populates="recurrence_rules")
+    reminders = relationship("Reminder", back_populates="recurrence_rules")

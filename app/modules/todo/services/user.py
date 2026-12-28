@@ -14,11 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 async def upsert_user(
-        session: AsyncSession,
-        telegram_id: int,
-        first_name: str,
-        last_name: str | None = None,
-        username: str | None = None,
+    session: AsyncSession,
+    telegram_id: int,
+    first_name: str,
+    last_name: str | None = None,
+    username: str | None = None,
 ):
     """
     Добавление или обновление пользователя
@@ -32,9 +32,7 @@ async def upsert_user(
     try:
         old_user = await session.get(User, telegram_id)
 
-        user = await upsert_user_row(
-            session, telegram_id, first_name, last_name, username
-        )
+        await upsert_user_row(session, telegram_id, first_name, last_name, username)
 
         if not old_user:
             await create_default_lists_for_user(session, telegram_id)
@@ -58,7 +56,6 @@ async def upsert_user(
     except Exception as e:
         await session.rollback()
         logger.exception(
-            "Ошибка в upsert_user для пользователя id=%d: %s",
-            telegram_id, e
+            "Ошибка в upsert_user для пользователя id=%d: %s", telegram_id, e
         )
         raise

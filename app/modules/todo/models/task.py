@@ -14,26 +14,28 @@ from sqlalchemy import (
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 from .enums import TaskStatusEnum, LevelEnum, AccessRoleEnum
 from .tag import TaskTag
 from .tracking import Reminder, ActivityLog, RecurrenceRule
 
 
-class Task(Base, make_timestamp_mixin()):
+class Task(Base, TimestampMixin):
     __tablename__ = "tasks"
     __table_args__ = (
-        CheckConstraint("completed_at IS NULL OR completed_at >= created_at",
-                        name="chk_complete_after_created"),
-        CheckConstraint("canceled_at IS NULL OR canceled_at >= created_at",
-                        name="chk_canceled_after_created"),
+        CheckConstraint(
+            "completed_at IS NULL OR completed_at >= created_at",
+            name="chk_complete_after_created",
+        ),
+        CheckConstraint(
+            "canceled_at IS NULL OR canceled_at >= created_at",
+            name="chk_canceled_after_created",
+        ),
     )
 
     task_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     message_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    title: Mapped[str] = mapped_column(
-        String(64), default="Моя задача", nullable=False
-    )
+    title: Mapped[str] = mapped_column(String(64), default="Моя задача", nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     priority: Mapped[LevelEnum] = mapped_column(
         Enum(LevelEnum), nullable=False, default=LevelEnum.MEDIUM
@@ -50,21 +52,15 @@ class Task(Base, make_timestamp_mixin()):
         ForeignKey("tasks.task_id", ondelete="CASCADE"),
         nullable=True,
     )
-    deadline: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     canceled_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    postponed_count: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
-    )
-    is_recurring: Mapped[bool] = mapped_column(
-        default=False, nullable=False
-    )
+    postponed_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_recurring: Mapped[bool] = mapped_column(default=False, nullable=False)
     recurrence_rule_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("recurrence_rules.rule_id", ondelete="SET NULL")
     )
@@ -72,15 +68,10 @@ class Task(Base, make_timestamp_mixin()):
     remind: Mapped[bool] = mapped_column(default=False, nullable=False)
 
     parent: Mapped["Task"] = relationship(
-        "Task",
-        remote_side=[task_id],
-        back_populates="children",
-        uselist=False
+        "Task", remote_side=[task_id], back_populates="children", uselist=False
     )
     children: Mapped[list["Task"]] = relationship(
-        "Task",
-        back_populates="parent",
-        cascade="all, delete-orphan"
+        "Task", back_populates="parent", cascade="all, delete-orphan"
     )
     list_links: Mapped[list["TaskInList"]] = relationship(
         "TaskInList",
@@ -113,11 +104,13 @@ class Task(Base, make_timestamp_mixin()):
     lists = association_proxy("tasks_in_lists", "task_list")
 
     def __repr__(self) -> str:
-        return (f"<Task id={self.task_id}, shared={self.is_shared}, "
-                f"status={self.status.value}, title={self.title[:20]!r}>")
+        return (
+            f"<Task id={self.task_id}, shared={self.is_shared}, "
+            f"status={self.status.value}, title={self.title[:20]!r}>"
+        )
 
 
-class TaskInList(Base, make_timestamp_mixin()):
+class TaskInList(Base, TimestampMixin):
     __tablename__ = "tasks_in_lists"
 
     list_id: Mapped[int] = mapped_column(
@@ -136,14 +129,16 @@ class TaskInList(Base, make_timestamp_mixin()):
     )
 
     task_list = relationship(
-        "TaskList", back_populates="task_links",
+        "TaskList",
+        back_populates="task_links",
     )
     task = relationship(
-        "Task", back_populates="list_links",
+        "Task",
+        back_populates="list_links",
     )
 
 
-class TaskAccess(Base, make_timestamp_mixin()):
+class TaskAccess(Base, TimestampMixin):
     __tablename__ = "task_accesses"
 
     task_id: Mapped[int] = mapped_column(
@@ -183,6 +178,8 @@ class TaskAccess(Base, make_timestamp_mixin()):
         foreign_keys=[granted_by],
     )
 
-    def __repr__(self):
-        return (f"<TaskAccess user_id={self.user_id}, task_id={self.task_id}, "
-                f"role={self.role.value}>")
+    def __repr__(self) -> str:
+        return (
+            f"<TaskAccess user_id={self.user_id}, task_id={self.task_id}, "
+            f"role={self.role.value}>"
+        )

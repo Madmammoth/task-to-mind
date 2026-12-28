@@ -16,9 +16,7 @@ commands_router = Router()
 
 @commands_router.message(CommandStart())
 async def cmd_start(
-        message: Message,
-        dialog_manager: DialogManager,
-        session: AsyncSession
+    message: Message, dialog_manager: DialogManager, session: AsyncSession
 ):
     logger.debug("Сообщение попало в хэндлер %s", cmd_start.__name__)
     user_id = message.from_user.id
@@ -48,9 +46,7 @@ async def cmd_start(
 
 @commands_router.message(Command("help"))
 async def cmd_help(
-        message: Message,
-        dialog_manager: DialogManager,
-        session: AsyncSession
+    message: Message, dialog_manager: DialogManager, session: AsyncSession
 ):
     logger.debug("Сообщение попало в хэндлер %s", cmd_start.__name__)
     user_id = message.from_user.id

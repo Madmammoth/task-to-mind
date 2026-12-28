@@ -9,16 +9,18 @@ class MockBot:
         self.sent_messages = []
 
     async def send_message(
-            self,
-            chat_id: int,
-            text: str,
-            reply_to_message_id: Optional[int] = None,
+        self,
+        chat_id: int,
+        text: str,
+        reply_to_message_id: Optional[int] = None,
     ):
-        self.sent_messages.append({
-            "chat": chat_id,
-            "text": text,
-            "reply_to": reply_to_message_id,
-        })
+        self.sent_messages.append(
+            {
+                "chat": chat_id,
+                "text": text,
+                "reply_to": reply_to_message_id,
+            }
+        )
 
 
 class FakeUser:

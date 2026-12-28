@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 
 async def upsert_user_with_log(
-        session: AsyncSession,
-        user_id: int,
-        first_name: str,
-        last_name: str | None = None,
-        username: str | None = None,
+    session: AsyncSession,
+    user_id: int,
+    first_name: str,
+    last_name: str | None = None,
+    username: str | None = None,
 ):
     """
     Запись лога при добавлении или обновлении
@@ -26,9 +26,7 @@ async def upsert_user_with_log(
     :return: None
     """
     try:
-        data = await upsert_user(
-            session, user_id, first_name, last_name, username
-        )
+        data = await upsert_user(session, user_id, first_name, last_name, username)
         await log_activity(session, success=True, user_id=user_id, **data)
         logger.debug("Successfully upsert user: %d", user_id)
     except Exception as e:

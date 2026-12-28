@@ -81,11 +81,13 @@ services:
   bot:
     build: .
     container_name: tg_bot
+    volumes:
+      - .:/app
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     restart: unless-stopped

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as upsert
@@ -12,10 +13,10 @@ logger = logging.getLogger(__name__)
 
 
 async def update_stats_achievs_on_task_added(
-        session: AsyncSession,
-        user_id: int,
-        task_data: dict,
-):
+    session: AsyncSession,
+    user_id: int,
+    task_data: dict[str, Any],
+) -> None:
     """
     Проверяет и обновляет достижения
     при добавлении задачи
@@ -25,57 +26,51 @@ async def update_stats_achievs_on_task_added(
     """
     logger.debug("Entering update_stats_achievs_on_task_added...")
     try:
-        priority_column = f"{task_data.get(
-            'priority', LevelEnum.LOW
-        ).value.lower()}_priority_tasks_created"
-        urgency_column = f"{task_data.get(
-            'urgency', LevelEnum.LOW
-        ).value.lower()}_urgency_tasks_created"
+        priority_val = str(task_data.get("priority", LevelEnum.LOW)).lower()
+        urgency_val = str(task_data.get("urgency", LevelEnum.LOW)).lower()
 
-        stmt_upsert_stats = upsert(UserStats).values(
+        priority_column = f"{priority_val}_priority_tasks_created"
+        urgency_column = f"{urgency_val}_urgency_tasks_created"
+
+        stmt_upsert_stats: Any = upsert(UserStats).values(
             user_id=user_id,
             tasks_created=1,
-            recurring_tasks_created=int(
-                task_data.get("is_recurring", False)
-            ),
-            checked_tasks_created=int(
-                task_data.get("parent_task_id") is not None
-            ),
+            recurring_tasks_created=int(task_data.get("is_recurring", False)),
+            checked_tasks_created=int(task_data.get("parent_task_id") is not None),
             **{
                 priority_column: 1,
                 urgency_column: 1,
                 "tags_per_task": len(task_data.get("tags", [])),
                 "tags_assigned": len(task_data.get("tags", [])),
-            }
+            },
         )
         stmt_upsert_stats = stmt_upsert_stats.on_conflict_do_update(
             index_elements=["user_id"],
             set_={
-                "tasks_created": (UserStats.tasks_created
-                                  + stmt_upsert_stats.excluded.tasks_created),
+                "tasks_created": (
+                    UserStats.tasks_created + stmt_upsert_stats.excluded.tasks_created
+                ),
                 "recurring_tasks_created": (
-                        UserStats.recurring_tasks_created
-                        + stmt_upsert_stats.excluded.recurring_tasks_created
+                    UserStats.recurring_tasks_created
+                    + stmt_upsert_stats.excluded.recurring_tasks_created
                 ),
                 "checked_tasks_created": (
-                        UserStats.checked_tasks_created
-                        + stmt_upsert_stats.excluded.checked_tasks_created
+                    UserStats.checked_tasks_created
+                    + stmt_upsert_stats.excluded.checked_tasks_created
                 ),
-                priority_column: (getattr(
-                    UserStats, priority_column)
-                                  + stmt_upsert_stats.excluded[priority_column]
-                                  ),
-                urgency_column: (getattr(
-                    UserStats, urgency_column)
-                                 + stmt_upsert_stats.excluded[urgency_column]
-                                 ),
+                priority_column: (
+                    getattr(UserStats, priority_column)
+                    + stmt_upsert_stats.excluded[priority_column]
+                ),
+                urgency_column: (
+                    getattr(UserStats, urgency_column)
+                    + stmt_upsert_stats.excluded[urgency_column]
+                ),
                 "tags_per_task": func.greatest(
-                    UserStats.tags_per_task,
-                    stmt_upsert_stats.excluded.tags_per_task
+                    UserStats.tags_per_task, stmt_upsert_stats.excluded.tags_per_task
                 ),
                 "tags_assigned": (
-                        UserStats.tags_assigned
-                        + stmt_upsert_stats.excluded.tags_assigned
+                    UserStats.tags_assigned + stmt_upsert_stats.excluded.tags_assigned
                 ),
                 "updated_at": func.now(),
             },
@@ -90,9 +85,7 @@ async def update_stats_achievs_on_task_added(
             urgency_column,
         ]
         if task_data.get("tags"):
-            logger.debug(
-                "Добавление к категориям 'tags_created', 'tags_assigned'"
-            )
+            logger.debug("Добавление к категориям 'tags_created', 'tags_assigned'")
             categories.extend(["tags_per_task", "tags_assigned"])
         if task_data.get("is_recurring"):
             logger.debug("Добавление к категориям 'recurring_tasks_created'")
@@ -121,7 +114,8 @@ async def update_stats_achievs_on_task_added(
                     achievement.previous_achievement_id,
                 )
                 previous_ua = user_achievements_map.get(
-                    achievement.previous_achievement_id)
+                    achievement.previous_achievement_id
+                )
                 if not previous_ua or not previous_ua.is_completed:
                     logger.debug(
                         "Пропуск ачивки id=%d, "
@@ -150,8 +144,9 @@ async def update_stats_achievs_on_task_added(
                     "achievement_id": achievement.achievement_id,
                     "progress": current_value,
                     "is_completed": ua_is_completed,
-                    "unlocked_at": (datetime.now(timezone.utc)
-                                    if ua_is_completed else None),
+                    "unlocked_at": (
+                        datetime.now(timezone.utc) if ua_is_completed else None
+                    ),
                 }
             )
 
@@ -176,5 +171,6 @@ async def update_stats_achievs_on_task_added(
         await session.rollback()
         logger.exception(
             "Ошибка в update_achievements_and_stats_on_task_added "
-            f"для пользователя {user_id}: {e}")
+            f"для пользователя {user_id}: {e}"
+        )
         raise

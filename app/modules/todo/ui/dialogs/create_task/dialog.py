@@ -56,7 +56,7 @@ create_task_dialog = Dialog(
             SwitchTo(
                 text=Const("Сохранить"),
                 id="save",
-                state=CreateTaskDialogSG.save_task_window
+                state=CreateTaskDialogSG.save_task_window,
             ),
             Start(
                 text=Const("Список"),
@@ -67,12 +67,12 @@ create_task_dialog = Dialog(
             SwitchTo(
                 text=Const("Приоритет"),
                 id="priority",
-                state=CreateTaskDialogSG.task_priority_window
+                state=CreateTaskDialogSG.task_priority_window,
             ),
             SwitchTo(
                 text=Const("Срочность"),
                 id="urgency",
-                state=CreateTaskDialogSG.task_urgency_window
+                state=CreateTaskDialogSG.task_urgency_window,
             ),
             Next(
                 text=Const("Дополнительные настройки"),
@@ -81,11 +81,11 @@ create_task_dialog = Dialog(
             SwitchTo(
                 text=Const("Отмена"),
                 id="cancel",
-                state=CreateTaskDialogSG.cancel_window
+                state=CreateTaskDialogSG.cancel_window,
             ),
         ),
         getter=get_task,
-        state=CreateTaskDialogSG.add_task_window
+        state=CreateTaskDialogSG.add_task_window,
     ),
     WindowWithoutInput(
         Format("{task_title}"),
@@ -97,7 +97,7 @@ create_task_dialog = Dialog(
             SwitchTo(
                 text=Const("Сохранить"),
                 id="save",
-                state=CreateTaskDialogSG.save_task_window
+                state=CreateTaskDialogSG.save_task_window,
             ),
             # Button(
             #     text=Const("Срок завершения"),
@@ -137,12 +137,10 @@ create_task_dialog = Dialog(
             id="back",
         ),
         SwitchTo(
-            text=Const("Отмена"),
-            id="cancel",
-            state=CreateTaskDialogSG.cancel_window
+            text=Const("Отмена"), id="cancel", state=CreateTaskDialogSG.cancel_window
         ),
         getter=get_task,
-        state=CreateTaskDialogSG.add_task_window_2
+        state=CreateTaskDialogSG.add_task_window_2,
     ),
     WindowWithoutInput(
         Const("Текущий приоритет задачи:\n"),
@@ -151,37 +149,30 @@ create_task_dialog = Dialog(
         Const("<i>Описание:</i>"),
         Const(
             "<i><b>Высокий</b> — влияет на достижение главных целей </i>"
-            "<i>и долгосрочный успех.</i>"),
+            "<i>и долгосрочный успех.</i>"
+        ),
         Const(
             "<i><b>Средний</b> — полезно, но не критично </i>"
-            "<i>для ключевых результатов.</i>"),
+            "<i>для ключевых результатов.</i>"
+        ),
         Const(
             "<i><b>Низкий</b> — несущественно, не влияет </i>"
-            "<i>на важные задачи и цели.</i>"),
+            "<i>на важные задачи и цели.</i>"
+        ),
         Row(
             Button(
                 text=Const("Высокий"),
                 id="high",
                 on_click=go_priority,
             ),
-            Button(
-                text=Const("Средний"),
-                id="medium",
-                on_click=go_priority
-            ),
-            Button(
-                text=Const("Низкий"),
-                id="low",
-                on_click=go_priority
-            ),
+            Button(text=Const("Средний"), id="medium", on_click=go_priority),
+            Button(text=Const("Низкий"), id="low", on_click=go_priority),
         ),
         SwitchTo(
-            text=Const("🔙 Назад"),
-            id="back",
-            state=CreateTaskDialogSG.add_task_window
+            text=Const("🔙 Назад"), id="back", state=CreateTaskDialogSG.add_task_window
         ),
         getter=get_task,
-        state=CreateTaskDialogSG.task_priority_window
+        state=CreateTaskDialogSG.task_priority_window,
     ),
     WindowWithoutInput(
         Const("Текущая срочность задачи:\n"),
@@ -190,37 +181,30 @@ create_task_dialog = Dialog(
         Const("<i>Описание:</i>"),
         Const(
             "<i><b>Высокая</b> — требует внимания прямо сейчас, </i>"
-            "<i>иначе будут негативные последствия.</i>"),
+            "<i>иначе будут негативные последствия.</i>"
+        ),
         Const(
             "<i><b>Средняя</b> — желательно сделать в ближайшее время, </i>"
-            "<i>но можно немного отложить.</i>"),
+            "<i>но можно немного отложить.</i>"
+        ),
         Const(
             "<i><b>Низкая</b> — не горит, </i>"
-            "<i>задача может подождать без проблем.</i>"),
+            "<i>задача может подождать без проблем.</i>"
+        ),
         Row(
             Button(
                 text=Const("Высокая"),
                 id="high",
                 on_click=go_urgency,
             ),
-            Button(
-                text=Const("Средняя"),
-                id="medium",
-                on_click=go_urgency
-            ),
-            Button(
-                text=Const("Низкая"),
-                id="low",
-                on_click=go_urgency
-            ),
+            Button(text=Const("Средняя"), id="medium", on_click=go_urgency),
+            Button(text=Const("Низкая"), id="low", on_click=go_urgency),
         ),
         SwitchTo(
-            text=Const("🔙 Назад"),
-            id="back",
-            state=CreateTaskDialogSG.add_task_window
+            text=Const("🔙 Назад"), id="back", state=CreateTaskDialogSG.add_task_window
         ),
         getter=get_task,
-        state=CreateTaskDialogSG.task_urgency_window
+        state=CreateTaskDialogSG.task_urgency_window,
     ),
     WindowWithoutInput(
         Const("Задача:\n"),
@@ -244,13 +228,11 @@ create_task_dialog = Dialog(
                 on_click=go_save_yes,
             ),
             SwitchTo(
-                text=Const("❌ Нет"),
-                id="no",
-                state=CreateTaskDialogSG.add_task_window
+                text=Const("❌ Нет"), id="no", state=CreateTaskDialogSG.add_task_window
             ),
         ),
         getter=get_task,
-        state=CreateTaskDialogSG.save_task_window
+        state=CreateTaskDialogSG.save_task_window,
     ),
     WindowWithoutInput(
         Const("Точно отменить добавление задачи?"),
@@ -261,12 +243,10 @@ create_task_dialog = Dialog(
                 on_click=go_cancel_yes,
             ),
             SwitchTo(
-                text=Const("↩️ Нет"),
-                id="no",
-                state=CreateTaskDialogSG.add_task_window
+                text=Const("↩️ Нет"), id="no", state=CreateTaskDialogSG.add_task_window
             ),
         ),
-        state=CreateTaskDialogSG.cancel_window
+        state=CreateTaskDialogSG.cancel_window,
     ),
     on_start=update_dialog_data_from_start,
     on_process_result=update_dialog_data_from_result,

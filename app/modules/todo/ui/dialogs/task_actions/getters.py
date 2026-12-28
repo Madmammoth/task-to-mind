@@ -5,20 +5,13 @@ from aiogram_dialog import DialogManager
 
 from app.modules.todo.crud.task import mark_task_in_process
 from app.modules.todo.models import TaskStatusEnum
-from app.modules.todo.services.task import (
-    get_full_task_info,
-    make_task_data_for_dialog
-)
+from app.modules.todo.services.task import get_full_task_info, make_task_data_for_dialog
 from app.core.utils.dialog_serialization import to_dialog_safe
 
 logger = logging.getLogger(__name__)
 
 
-async def get_task(
-        dialog_manager: DialogManager,
-        event_from_user: User,
-        **_kwargs
-):
+async def get_task(dialog_manager: DialogManager, event_from_user: User, **_kwargs):
     logger.debug("Получение данных задачи")
     session = dialog_manager.middleware_data["session"]
     user_id = event_from_user.id

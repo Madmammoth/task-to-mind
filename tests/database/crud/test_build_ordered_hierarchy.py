@@ -4,10 +4,10 @@ from app.modules.todo.services.task_list import build_ordered_hierarchy
 
 
 def fake_list(
-        list_id: int,
-        title: str,
-        parent_list_id: int | None,
-        position: int,
+    list_id: int,
+    title: str,
+    parent_list_id: int | None,
+    position: int,
 ):
     return SimpleNamespace(
         list_id=list_id,

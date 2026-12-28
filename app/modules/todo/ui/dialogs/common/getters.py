@@ -12,19 +12,14 @@ from app.core.utils.dialog_serialization import from_dialog_safe, to_dialog_safe
 logger = logging.getLogger(__name__)
 
 
-async def get_dialog_data(
-        dialog_manager: DialogManager,
-        **_kwargs
-):
+async def get_dialog_data(dialog_manager: DialogManager, **_kwargs):
     data = from_dialog_safe(dialog_manager.dialog_data)
     logger.debug("Получение словаря из dialog_data: %s", data)
     return data
 
 
 async def get_lists_core(
-        dialog_manager: DialogManager,
-        di_session: FromDishka[AsyncSession],
-        **_kwargs
+    dialog_manager: DialogManager, di_session: FromDishka[AsyncSession], **_kwargs
 ) -> dict:
     user_id = dialog_manager.event.from_user.id
     mode = ListSelectionMode(dialog_manager.start_data["mode"])
@@ -33,15 +28,17 @@ async def get_lists_core(
     scenario = get_select_list_scenario(mode)
 
     buttons, lists = await scenario.get_lists(
-        session=di_session,
-        dialog_manager=dialog_manager
+        session=di_session, dialog_manager=dialog_manager
     )
 
     dialog_manager.dialog_data["lists"] = to_dialog_safe(lists)
 
     logger.debug(
         "Для пользователя id=%d в режиме mode=%r получены buttons=%r, lists=%r",
-        user_id, mode, buttons, lists
+        user_id,
+        mode,
+        buttons,
+        lists,
     )
     return {"lists": buttons}
 

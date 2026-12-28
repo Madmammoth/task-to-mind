@@ -20,49 +20,49 @@ FAKE_LISTS = [
         title="Inbox",
         parent_list_id=None,
         system_type=SystemListTypeEnum.INBOX,
-        position=1
+        position=1,
     ),
     SimpleNamespace(
         list_id=2,
         title="Archive",
         parent_list_id=None,
         system_type=SystemListTypeEnum.ARCHIVE,
-        position=2
+        position=2,
     ),
     SimpleNamespace(
         list_id=3,
         title="Work",
         parent_list_id=None,
         system_type=SystemListTypeEnum.NONE,
-        position=3
+        position=3,
     ),
     SimpleNamespace(
         list_id=4,
         title="Home",
         parent_list_id=None,
         system_type=SystemListTypeEnum.NONE,
-        position=4
+        position=4,
     ),
     SimpleNamespace(
         list_id=5,
         title="Buy",
         parent_list_id=3,
         system_type=SystemListTypeEnum.NONE,
-        position=1
+        position=1,
     ),
 ]
 
 
 @pytest.mark.asyncio
 async def test_create_task_scenario_get_lists(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
     scenario = CreateTaskScenario(ListSelectionMode.CREATE_TASK)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
-            return_value=FAKE_LISTS,
+        "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
+        return_value=FAKE_LISTS,
     ):
         buttons, lists = await scenario.get_lists(
             session=mock_session,
@@ -80,7 +80,7 @@ async def test_create_task_scenario_get_lists(
 
 @pytest.mark.asyncio
 async def test_create_task_scenario_apply(
-        fake_dialog_manager,
+    fake_dialog_manager,
 ):
     fake_dialog_manager.dialog_data = {
         "lists": to_dialog_safe({1: "Inbox", 3: "Work", 4: "Home", 5: "Buy"}),
@@ -101,15 +101,15 @@ async def test_create_task_scenario_apply(
 
 @pytest.mark.asyncio
 async def test_edit_task_get_lists(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
     fake_dialog_manager.dialog_data = {"list_id": 3}
     scenario = EditTaskScenario(ListSelectionMode.EDIT_TASK)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
-            AsyncMock(return_value=FAKE_LISTS),
+        "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
+        AsyncMock(return_value=FAKE_LISTS),
     ):
         buttons, lists = await scenario.get_lists(
             session=mock_session,
@@ -126,20 +126,20 @@ async def test_edit_task_get_lists(
 
 @pytest.mark.asyncio
 async def test_edit_task_scenario_apply(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
     fake_dialog_manager.dialog_data = {
         "task_id": 33,
         "list_id": 3,
-        "lists": to_dialog_safe({1: "Inbox", 3: "Work", 4: "Home", 5: "Buy"})
+        "lists": to_dialog_safe({1: "Inbox", 3: "Work", 4: "Home", 5: "Buy"}),
     }
     scenario = EditTaskScenario(ListSelectionMode.EDIT_TASK)
 
     change_mock = AsyncMock()
     with patch(
-            "app.bot.dialogs.select_list.scenarios.change_list_for_task_with_log",
-            change_mock,
+        "app.modules.todo.ui.dialogs.select_list.scenarios.change_list_for_task_with_log",
+        change_mock,
     ):
         result = await scenario.apply(
             session=mock_session,
@@ -163,14 +163,14 @@ async def test_edit_task_scenario_apply(
 
 @pytest.mark.asyncio
 async def test_create_list_scenario_get_lists(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
     scenario = CreateListScenario(ListSelectionMode.CREATE_LIST)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
-            return_value=FAKE_LISTS,
+        "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
+        return_value=FAKE_LISTS,
     ):
         buttons, lists = await scenario.get_lists(
             session=mock_session,
@@ -187,7 +187,7 @@ async def test_create_list_scenario_get_lists(
 
 @pytest.mark.asyncio
 async def test_create_list_scenario_apply(
-        fake_dialog_manager,
+    fake_dialog_manager,
 ):
     fake_dialog_manager.dialog_data = {
         "lists": to_dialog_safe({3: "Work", 4: "Home", 5: "Buy"}),
@@ -208,18 +208,15 @@ async def test_create_list_scenario_apply(
 
 @pytest.mark.asyncio
 async def test_edit_list_get_lists(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
-    fake_dialog_manager.dialog_data = {
-        "list_id": 5,
-        "parent_list_id": 3
-    }
+    fake_dialog_manager.dialog_data = {"list_id": 5, "parent_list_id": 3}
     scenario = EditListScenario(ListSelectionMode.EDIT_LIST)
 
     with patch(
-            "app.bot.dialogs.select_list.scenarios.fetch_user_lists_raw",
-            AsyncMock(return_value=FAKE_LISTS),
+        "app.modules.todo.ui.dialogs.select_list.scenarios.fetch_user_lists_raw",
+        AsyncMock(return_value=FAKE_LISTS),
     ):
         buttons, lists = await scenario.get_lists(
             session=mock_session,
@@ -234,20 +231,20 @@ async def test_edit_list_get_lists(
 
 @pytest.mark.asyncio
 async def test_edit_list_scenario_apply(
-        mock_session,
-        fake_dialog_manager,
+    mock_session,
+    fake_dialog_manager,
 ):
     fake_dialog_manager.dialog_data = {
         "list_id": 5,
         "parent_list_id": 3,
-        "lists": to_dialog_safe({3: "Work", 4: "Home", 5: "Buy"})
+        "lists": to_dialog_safe({3: "Work", 4: "Home", 5: "Buy"}),
     }
     scenario = EditListScenario(ListSelectionMode.EDIT_LIST)
 
     change_mock = AsyncMock()
     with patch(
-            "app.bot.dialogs.select_list.scenarios.change_parent_list_with_log",
-            change_mock,
+        "app.modules.todo.ui.dialogs.select_list.scenarios.change_parent_list_with_log",
+        change_mock,
     ):
         result = await scenario.apply(
             session=mock_session,

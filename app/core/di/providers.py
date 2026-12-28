@@ -12,7 +12,6 @@ from app.core.config.settings import Config, load_config
 
 
 class DbProvider(Provider):
-
     @provide(scope=Scope.APP)
     def engine(self) -> AsyncEngine:
         config: Config = load_config()
@@ -24,15 +23,15 @@ class DbProvider(Provider):
 
     @provide(scope=Scope.APP)
     def session_maker(
-            self,
-            engine: AsyncEngine,
+        self,
+        engine: AsyncEngine,
     ) -> async_sessionmaker[AsyncSession]:
         return async_sessionmaker(engine, expire_on_commit=False)
 
     @provide(scope=Scope.REQUEST)
     async def session(
-            self,
-            session_maker: async_sessionmaker[AsyncSession],
+        self,
+        session_maker: async_sessionmaker[AsyncSession],
     ) -> AsyncIterable[AsyncSession]:
         async with session_maker() as session:
             yield session

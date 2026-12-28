@@ -1,7 +1,5 @@
 import asyncio
 import logging
-import os
-import sys
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -30,16 +28,13 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-if sys.platform.startswith("win") or os.name == "nt":
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-
 
 async def main():
     logger.info("Starting bot...")
 
     bot = Bot(
         token=config.bot_settings.token.get_secret_value(),
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
 
     redis_client = Redis(
@@ -72,8 +67,7 @@ async def main():
 
     try:
         await dp.start_polling(
-            bot,
-            owner_id=config.bot_settings.owner_id.get_secret_value()
+            bot, owner_id=config.bot_settings.owner_id.get_secret_value()
         )
     except asyncio.CancelledError:
         logger.info("Bot stopped")

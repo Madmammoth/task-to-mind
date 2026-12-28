@@ -7,23 +7,17 @@ from app.core.utils.dialog_serialization import to_dialog_safe, from_dialog_safe
 
 
 def test_to_dialog_safe_enum_positive():
-    assert to_dialog_safe(GenderEnum.MALE) == {
-        "__enum__": "GenderEnum.MALE"
-    }
+    assert to_dialog_safe(GenderEnum.MALE) == {"__enum__": "GenderEnum.MALE"}
 
 
 def test_to_dialog_safe_datetime():
     dt = datetime(2024, 1, 2, 3, 4, 5)
-    assert to_dialog_safe(dt) == {
-        "__datetime__": "2024-01-02T03:04:05"
-    }
+    assert to_dialog_safe(dt) == {"__datetime__": "2024-01-02T03:04:05"}
 
 
 def test_to_dialog_safe_date():
     d = date(2024, 2, 3)
-    assert to_dialog_safe(d) == {
-        "__datetime__": "2024-02-03"
-    }
+    assert to_dialog_safe(d) == {"__datetime__": "2024-02-03"}
 
 
 def test_to_dialog_safe_dict_simple():
@@ -35,53 +29,32 @@ def test_to_dialog_safe_dict_with_int_keys():
     data = {1: "one", 2: LevelEnum.MEDIUM}
     result = to_dialog_safe(data)
 
-    assert result == {
-        "__int__1": "one",
-        "__int__2": {"__enum__": "LevelEnum.MEDIUM"}
-    }
+    assert result == {"__int__1": "one", "__int__2": {"__enum__": "LevelEnum.MEDIUM"}}
 
 
 def test_to_dialog_safe_list_mixed():
     data = [1, "text", GenderEnum.FEMALE]
-    assert to_dialog_safe(data) == [
-        1,
-        "text",
-        {"__enum__": "GenderEnum.FEMALE"}
-    ]
+    assert to_dialog_safe(data) == [1, "text", {"__enum__": "GenderEnum.FEMALE"}]
 
 
 def test_to_dialog_safe_tuple():
     data = (1, GenderEnum.MALE)
-    assert to_dialog_safe(data) == {
-        "__tuple__": [1, {"__enum__": "GenderEnum.MALE"}]
-    }
+    assert to_dialog_safe(data) == {"__tuple__": [1, {"__enum__": "GenderEnum.MALE"}]}
 
 
 def test_to_dialog_safe_nested_structures():
-    data = {
-        "a": [
-            {"x": (GenderEnum.MALE, 10)}
-        ]
-    }
+    data = {"a": [{"x": (GenderEnum.MALE, 10)}]}
 
     assert to_dialog_safe(data) == {
-        "a": [
-            {
-                "x": {
-                    "__tuple__": [
-                        {"__enum__": "GenderEnum.MALE"},
-                        10
-                    ]
-                }
-            }
-        ]
+        "a": [{"x": {"__tuple__": [{"__enum__": "GenderEnum.MALE"}, 10]}}]
     }
 
 
 def test_from_dialog_safe_enum():
-    assert from_dialog_safe(
-        {"__enum__": "SystemListTypeEnum.ARCHIVE"}
-    ) == SystemListTypeEnum.ARCHIVE
+    assert (
+        from_dialog_safe({"__enum__": "SystemListTypeEnum.ARCHIVE"})
+        == SystemListTypeEnum.ARCHIVE
+    )
 
 
 def test_from_dialog_safe_datetime():
@@ -118,27 +91,10 @@ def test_from_dialog_safe_list():
 
 
 def test_from_dialog_safe_nested():
-    obj = {
-        "a": [
-            {
-                "x": {
-                    "__tuple__": [
-                        {"__enum__": "GenderEnum.OTHER"},
-                        42
-                    ]
-                }
-            }
-        ]
-    }
+    obj = {"a": [{"x": {"__tuple__": [{"__enum__": "GenderEnum.OTHER"}, 42]}}]}
 
     result = from_dialog_safe(obj)
-    assert result == {
-        "a": [
-            {
-                "x": (GenderEnum.OTHER, 42)
-            }
-        ]
-    }
+    assert result == {"a": [{"x": (GenderEnum.OTHER, 42)}]}
 
 
 def test_from_dialog_safe_invalid_enum():

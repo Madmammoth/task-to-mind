@@ -26,7 +26,7 @@ select_list_dialog = Dialog(
                 ),
                 id="lists_search",
                 item_id_getter=lambda item: item["list_id"],
-                items="buttons"
+                items="buttons",
             ),
             id="scroll_lists_search",
             width=1,
@@ -39,7 +39,7 @@ select_list_dialog = Dialog(
         ),
         Cancel(Const("🔙 Назад")),
         getter=lists_getter,
-        state=SelectListDialogSG.select_list_window
+        state=SelectListDialogSG.select_list_window,
     ),
     on_start=update_dialog_data_from_start,
 )

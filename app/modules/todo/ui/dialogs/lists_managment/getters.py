@@ -11,9 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 async def get_tasks(
-        dialog_manager: DialogManager,
-        event_from_user: User,
-        **_kwargs
+    dialog_manager: DialogManager, event_from_user: User, **_kwargs
 ) -> dict:
     logger.debug("Получение задач пользователя...")
     user_id = event_from_user.id
@@ -29,7 +27,9 @@ async def get_tasks(
     tasks = {task.task_id: task.title for task in user_tasks}
     dialog_manager.dialog_data["tasks"] = to_dialog_safe(tasks)
     sub_lists = await get_user_sub_lists_in_list(
-        session, user_id, list_id,
+        session,
+        user_id,
+        list_id,
     )
     sub_lists = tuple(
         [(i, sub_list.title) for i, sub_list in enumerate(sub_lists, start=1)]
@@ -51,20 +51,20 @@ async def get_tasks(
     }
 
 
-async def get_list_title_to_delete(
-        dialog_manager: DialogManager,
-        **_kwargs
-) -> dict:
+async def get_list_title_to_delete(dialog_manager: DialogManager, **_kwargs) -> dict:
     user_id = dialog_manager.event.from_user.id
     logger.debug(
         "Получение пользователем id=%d из dialog_data=%r наименования списка перед удалением",
-        user_id, dialog_manager.dialog_data,
+        user_id,
+        dialog_manager.dialog_data,
     )
     list_id = dialog_manager.dialog_data["selected_list_id"]
     lists = from_dialog_safe(dialog_manager.dialog_data["lists"])
     list_title = lists[list_id]
     logger.debug(
         "Пользователем id=%d получено наименование списка id=%d: %r",
-        user_id, list_id, list_title,
+        user_id,
+        list_id,
+        list_title,
     )
     return {"list_title": list_title}

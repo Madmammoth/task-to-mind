@@ -39,5 +39,7 @@ EOF
 echo "Applying migrations..."
 python -m alembic upgrade head
 
+export PYTHONPATH="$PYTHONPATH":/app
+
 echo "Starting bot..."
-exec python main.py
+exec python -m app.main

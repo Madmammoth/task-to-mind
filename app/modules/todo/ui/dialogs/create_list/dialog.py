@@ -48,11 +48,7 @@ create_list_dialog = Dialog(
         Const("Добавление списка задач:\n"),
         Format("{new_list_title}"),
         Format("\nВ списке: {selected_list_title}", when="selected_list_id"),
-        Button(
-            text=Const("✅ Сохранить"),
-            id="save",
-            on_click=go_save_new_list
-        ),
+        Button(text=Const("✅ Сохранить"), id="save", on_click=go_save_new_list),
         # Button(
         #     text=Const("Переименовать список"),
         #     id="rename_list",
@@ -87,12 +83,10 @@ create_list_dialog = Dialog(
                 on_click=go_cancel_yes,
             ),
             SwitchTo(
-                text=Const("↩️ Нет"),
-                id="no",
-                state=CreateListDialogSG.add_list_window
+                text=Const("↩️ Нет"), id="no", state=CreateListDialogSG.add_list_window
             ),
         ),
-        state=CreateListDialogSG.cancel_window
+        state=CreateListDialogSG.cancel_window,
     ),
     on_start=update_dialog_data_from_start,
     on_process_result=update_dialog_data_from_result,

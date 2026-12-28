@@ -17,9 +17,9 @@ logger = logging.getLogger(__name__)
 
 
 async def go_selected_task(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Открытие пользователем...")
     user_id = callback.from_user.id
@@ -34,7 +34,8 @@ async def go_selected_task(
     if not task_title:
         logger.debug(
             "Задача id=%d не найдена или не доступна для пользователя id=%d",
-            task_id, user_id
+            task_id,
+            user_id,
         )
         await callback.answer("Ошибка: задача не найдена.")
         return
@@ -44,20 +45,14 @@ async def go_selected_task(
         "task_title": task_title,
     }
 
-    logger.debug(
-        "Выбрана задача id=%d, title=%s",
-        task_id, task_title
-    )
-    await dialog_manager.start(
-        state=TaskActionsDialogSG.main_task_window,
-        data=data
-    )
+    logger.debug("Выбрана задача id=%d, title=%s", task_id, task_title)
+    await dialog_manager.start(state=TaskActionsDialogSG.main_task_window, data=data)
 
 
 async def go_selected_list(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Открытие списка задач...")
     sub_manager = cast(SubManager, dialog_manager)
@@ -70,19 +65,14 @@ async def go_selected_list(
     dialog_manager.dialog_data["selected_list_id"] = list_id
     logger.debug("Словарь dialog_data:")
     logger.debug(dialog_manager.dialog_data)
-    await dialog_manager.switch_to(
-        state=ListsManagementDialogSG.list_with_tasks
-    )
-    logger.debug(
-        "Установлен список задач id=%d, title=%s",
-        list_id, lists[list_id]
-    )
+    await dialog_manager.switch_to(state=ListsManagementDialogSG.list_with_tasks)
+    logger.debug("Установлен список задач id=%d, title=%s", list_id, lists[list_id])
 
 
 async def go_delete_list_yes(
-        callback: CallbackQuery,
-        _widget: Button,
-        dialog_manager: DialogManager,
+    callback: CallbackQuery,
+    _widget: Button,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Удаление списка задач")
     session: AsyncSession = dialog_manager.middleware_data["session"]

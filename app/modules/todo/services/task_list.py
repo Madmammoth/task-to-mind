@@ -9,7 +9,7 @@ from app.modules.todo.crud.achievement import (
     get_achievements_by_categories,
     get_user_achievements,
     upsert_user_achievements,
-    get_user_achievements_updates
+    get_user_achievements_updates,
 )
 from app.modules.todo.crud.stats import upsert_user_stats_on_list_added
 from app.modules.todo.crud.task_list import (
@@ -22,9 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 def build_ordered_hierarchy(
-        rows: Sequence[Row],
-        *,
-        is_hidden: Callable[[Row], bool] | None = None,
+    rows: Sequence[Row],
+    *,
+    is_hidden: Callable[[Row], bool] | None = None,
 ) -> tuple[list[dict], dict]:
     if not rows:
         logger.debug("rows is empty")
@@ -34,13 +34,15 @@ def build_ordered_hierarchy(
     sub_lists_map: dict[int | None, list] = defaultdict(list)
 
     for row in rows:
-        sub_lists_map[row.parent_list_id].append({
-            "list_id": row.list_id,
-            "list_title": row.title,
-            "parent_list_id": row.parent_list_id,
-            "position": row.position,
-            "is_hidden": is_hidden(row) if is_hidden else False,
-        })
+        sub_lists_map[row.parent_list_id].append(
+            {
+                "list_id": row.list_id,
+                "list_title": row.title,
+                "parent_list_id": row.parent_list_id,
+                "position": row.position,
+                "is_hidden": is_hidden(row) if is_hidden else False,
+            }
+        )
 
     ordered_buttons: list[dict[str, Any]] = []
     ordered_lists: dict[int, str] = {}
@@ -54,11 +56,13 @@ def build_ordered_hierarchy(
         for sub_list in sub_lists:
             pos = f"{prefix}{sub_list['position']}."
             if not sub_list["is_hidden"]:
-                ordered_buttons.append({
-                    "list_id": sub_list["list_id"],
-                    "list_title": sub_list["list_title"],
-                    "pos": pos,
-                })
+                ordered_buttons.append(
+                    {
+                        "list_id": sub_list["list_id"],
+                        "list_title": sub_list["list_title"],
+                        "pos": pos,
+                    }
+                )
                 ordered_lists[sub_list["list_id"]] = sub_list["list_title"]
             traverse(sub_list["list_id"], pos)
 
@@ -67,9 +71,9 @@ def build_ordered_hierarchy(
 
 
 async def db_add_list(
-        session: AsyncSession,
-        user_id: int,
-        list_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    list_data: dict,
 ):
     """
     Добавление списка задач пользователем
@@ -101,27 +105,30 @@ async def db_add_list(
         await session.commit()
         logger.debug(
             "Добавлен список задач id=%d пользователем id=%d",
-            task_list.list_id, user_id
+            task_list.list_id,
+            user_id,
         )
     except Exception as e:
         await session.rollback()
-        logger.exception("Ошибка в db_add_list для пользователя "
-                         f"{user_id}: {e}")
+        logger.exception(f"Ошибка в db_add_list для пользователя {user_id}: {e}")
         raise
 
     await session.commit()
     logger.debug(
         "Список задач id=%d добавлен пользователем id=%d "
         "(parent_list_id=%s, position=%d)",
-        task_list.list_id, user_id, parent_id, position,
+        task_list.list_id,
+        user_id,
+        parent_id,
+        position,
     )
 
     return task_list.list_id
 
 
 async def update_stats_achievs_on_list_added(
-        session: AsyncSession,
-        user_id: int,
+    session: AsyncSession,
+    user_id: int,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователя
@@ -134,8 +141,7 @@ async def update_stats_achievs_on_list_added(
         user_stats = await upsert_user_stats_on_list_added(session, user_id)
 
         categories = ["lists_created"]
-        achievements = await get_achievements_by_categories(session,
-                                                            categories)
+        achievements = await get_achievements_by_categories(session, categories)
         user_achievements = await get_user_achievements(session, user_id)
         updates = get_user_achievements_updates(
             user_id, achievements, user_achievements, user_stats
@@ -153,6 +159,7 @@ async def update_stats_achievs_on_list_added(
         logger.exception(
             "Ошибка в update_achievements_and_stats_on_list_added "
             "для пользователя id=%d: %s",
-            user_id, e
+            user_id,
+            e,
         )
         raise

@@ -1,12 +1,13 @@
 from datetime import datetime, date
 from enum import Enum
+from typing import Any
 
 from app.modules.todo.models.enums import db_enums
 
 _ENUM_MAP: dict[str, type[Enum]] = {cls.__name__: cls for cls in db_enums}
 
 
-def to_dialog_safe(value):
+def to_dialog_safe(value: Any) -> Any:
     if isinstance(value, Enum):
         return {"__enum__": f"{value.__class__.__name__}.{value.name}"}
 
@@ -16,7 +17,7 @@ def to_dialog_safe(value):
     if isinstance(value, dict):
         safe_dict = {}
         for k, v in value.items():
-            safe_key = f"__int__{k}" if isinstance(k, int) else k
+            safe_key = f"__int__{k}" if isinstance(k, int) else str(k)
             safe_dict[safe_key] = to_dialog_safe(v)
         return safe_dict
 
@@ -29,7 +30,7 @@ def to_dialog_safe(value):
     return value
 
 
-def from_dialog_safe(value):
+def from_dialog_safe(value: Any) -> Any:
     if isinstance(value, dict):
         if "__enum__" in value:
             name, member = value["__enum__"].split(".")
@@ -44,7 +45,7 @@ def from_dialog_safe(value):
         safe_dict = {}
         for k, v in value.items():
             if k.startswith("__int__"):
-                key = int(k[len("__int__"):])
+                key = int(k[len("__int__") :])
             else:
                 key = k
             safe_dict[key] = from_dialog_safe(v)

@@ -14,9 +14,9 @@ logger = logging.getLogger(__name__)
 
 
 async def add_list_with_stats_achievs_log(
-        session: AsyncSession,
-        user_id: int,
-        list_data: dict,
+    session: AsyncSession,
+    user_id: int,
+    list_data: dict,
 ):
     """
     Проверяет и обновляет статистику и достижения пользователя
@@ -48,9 +48,9 @@ async def add_list_with_stats_achievs_log(
 
 
 async def delete_list_with_stats_log(
-        session: AsyncSession,
-        user_id: int,
-        list_id: int,
+    session: AsyncSession,
+    user_id: int,
+    list_id: int,
 ):
     try:
         list_id = await db_delete_list(session, user_id, list_id)
@@ -73,16 +73,19 @@ async def delete_list_with_stats_log(
 
 
 async def change_parent_list_with_log(
-        session: AsyncSession,
-        user_id: int,
-        list_id: int,
-        old_parent_list_id: int | None,
-        new_parent_list_id: int,
+    session: AsyncSession,
+    user_id: int,
+    list_id: int,
+    old_parent_list_id: int | None,
+    new_parent_list_id: int,
 ):
     logger.debug(
         "Обновление базы данны при изменении для пользователя id=%d "
         "у списка id=%d родительского списка с id=%r на id=%d",
-        user_id, list_id, old_parent_list_id, new_parent_list_id
+        user_id,
+        list_id,
+        old_parent_list_id,
+        new_parent_list_id,
     )
     try:
         await change_parent_list(session, list_id, new_parent_list_id)
@@ -98,13 +101,20 @@ async def change_parent_list_with_log(
         logger.debug(
             "Обновлена база данных при изменении для пользователя id=%d "
             "у списка id=%d родительского списка с id=%r на id=%d",
-            user_id, list_id, old_parent_list_id, new_parent_list_id
+            user_id,
+            list_id,
+            old_parent_list_id,
+            new_parent_list_id,
         )
     except Exception as e:
         logger.exception(
             "Ошибка при обновлении базы данных при изменении для "
             "пользователя id=%d у списка id=%d родительского списка с id=%r на id=%d: %s",
-            user_id, list_id, old_parent_list_id, new_parent_list_id, e
+            user_id,
+            list_id,
+            old_parent_list_id,
+            new_parent_list_id,
+            e,
         )
         await log_activity(
             session,

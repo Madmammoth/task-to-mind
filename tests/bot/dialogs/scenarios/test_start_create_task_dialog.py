@@ -26,7 +26,9 @@ async def test_start_from_predict_dialog(fake_dialog_manager, mock_callback):
     assert fake_dialog_manager.start_data["urgency"] == {"__enum__": "LevelEnum.LOW"}
     assert fake_dialog_manager.start_data["urgency_label"] == "Низкая"
 
-    await update_dialog_data_from_start(fake_dialog_manager.start_data, fake_dialog_manager)
+    await update_dialog_data_from_start(
+        fake_dialog_manager.start_data, fake_dialog_manager
+    )
 
     assert fake_dialog_manager.last_state == CreateTaskDialogSG.add_task_window
     assert fake_dialog_manager.dialog_data["message_id"] == 777

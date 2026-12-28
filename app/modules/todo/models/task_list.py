@@ -4,26 +4,25 @@ from sqlalchemy import (
     Integer,
     ForeignKey,
     BigInteger,
-    Enum, String,
+    Enum,
+    String,
     CheckConstraint,
     UniqueConstraint,
 )
 from sqlalchemy.ext.associationproxy import association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.base import Base, make_timestamp_mixin
+from app.core.db.base import Base, TimestampMixin
 from .enums import AccessRoleEnum, SystemListTypeEnum
 from .tracking import ActivityLog
 from .task import TaskInList
 
 
-class TaskList(Base, make_timestamp_mixin()):
+class TaskList(Base, TimestampMixin):
     __tablename__ = "lists"
 
     list_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    title: Mapped[str] = mapped_column(
-        String(64), default="Мой список", nullable=False
-    )
+    title: Mapped[str] = mapped_column(String(64), default="Мой список", nullable=False)
     parent_list_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("lists.list_id", ondelete="CASCADE"),
@@ -66,17 +65,17 @@ class TaskList(Base, make_timestamp_mixin()):
     tasks = association_proxy("task_links", "task")
 
     def __repr__(self) -> str:
-        return (f"<TaskList id={self.list_id}, shared={self.is_shared}, "
-                f"title={self.title[:20]!r}>")
+        return f"<TaskList id={self.list_id}, title={self.title[:20]!r}>"
 
 
-class ListAccess(Base, make_timestamp_mixin()):
+class ListAccess(Base, TimestampMixin):
     __tablename__ = "list_accesses"
     __table_args__ = (
         CheckConstraint("position >= 0", name="check_list_position_min"),
         UniqueConstraint("user_id", "list_id"),
-        UniqueConstraint("user_id", "parent_list_id", "position",
-                         name="uq_user_parent_position"),
+        UniqueConstraint(
+            "user_id", "parent_list_id", "position", name="uq_user_parent_position"
+        ),
     )
 
     list_id: Mapped[int] = mapped_column(
@@ -118,6 +117,8 @@ class ListAccess(Base, make_timestamp_mixin()):
         foreign_keys=[granted_by],
     )
 
-    def __repr__(self):
-        return (f"<ListAccess user_id={self.user_id}, list_id={self.list_id}, "
-                f"role={self.role.value}>")
+    def __repr__(self) -> str:
+        return (
+            f"<ListAccess user_id={self.user_id}, list_id={self.list_id}, "
+            f"role={self.role.value}>"
+        )

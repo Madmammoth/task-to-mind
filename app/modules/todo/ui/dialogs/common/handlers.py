@@ -9,8 +9,8 @@ logger = logging.getLogger(__name__)
 
 
 async def update_dialog_data_from_start(
-        start_data: dict,
-        dialog_manager: DialogManager,
+    start_data: dict,
+    dialog_manager: DialogManager,
 ):
     logger.debug("Передача в новый диалог start_data=%s", start_data)
 
@@ -23,18 +23,14 @@ async def update_dialog_data_from_start(
 
 
 async def go_pass(
-        callback: CallbackQuery,
-        _widget: Button,
-        _dialog_manager: DialogManager
+    callback: CallbackQuery, _widget: Button, _dialog_manager: DialogManager
 ):
     logger.debug("Функция-заглушка")
     await callback.answer("Эта кнопка пока не работает")
 
 
 async def update_dialog_data_from_result(
-        _start_data,
-        result: dict,
-        dialog_manager: DialogManager
+    _start_data, result: dict, dialog_manager: DialogManager
 ):
     logger.debug("Выполнение действий при закрытии предыдущего диалога")
     logger.debug("result=%s", result)

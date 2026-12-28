@@ -15,21 +15,19 @@ class SelectListScenario:
         self.mode = mode
 
     async def get_lists(
-            self,
-            *,
-            session: AsyncSession,
-            dialog_manager: DialogManager,
-    ) -> tuple[list[dict], dict]:
-        ...
+        self,
+        *,
+        session: AsyncSession,
+        dialog_manager: DialogManager,
+    ) -> tuple[list[dict], dict]: ...
 
     async def apply(
-            self,
-            *,
-            session: AsyncSession | None,
-            dialog_manager: DialogManager,
-            list_id: int,
-    ) -> dict:
-        ...
+        self,
+        *,
+        session: AsyncSession | None,
+        dialog_manager: DialogManager,
+        list_id: int,
+    ) -> dict: ...
 
 
 class CreateTaskScenario(SelectListScenario):
@@ -39,7 +37,10 @@ class CreateTaskScenario(SelectListScenario):
         rows = await fetch_user_lists_raw(session, user_id)
 
         def is_hidden(row):
-            return row.system_type in {SystemListTypeEnum.TRASH, SystemListTypeEnum.ARCHIVE}
+            return row.system_type in {
+                SystemListTypeEnum.TRASH,
+                SystemListTypeEnum.ARCHIVE,
+            }
 
         return build_ordered_hierarchy(rows, is_hidden=is_hidden)
 
@@ -59,8 +60,11 @@ class EditTaskScenario(SelectListScenario):
         rows = await fetch_user_lists_raw(session, user_id)
 
         def is_hidden(row):
-            return (row.system_type in {SystemListTypeEnum.TRASH, SystemListTypeEnum.ARCHIVE}
-                    or row.list_id == old_list_id)
+            return (
+                row.system_type
+                in {SystemListTypeEnum.TRASH, SystemListTypeEnum.ARCHIVE}
+                or row.list_id == old_list_id
+            )
 
         return build_ordered_hierarchy(rows, is_hidden=is_hidden)
 

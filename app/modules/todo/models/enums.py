@@ -43,6 +43,7 @@ class AccessRoleEnum(Enum):
 
 _current_module = sys.modules[__name__]
 db_enums = [
-    obj for name, obj in inspect.getmembers(_current_module)
+    obj
+    for name, obj in inspect.getmembers(_current_module)
     if inspect.isclass(obj) and issubclass(obj, Enum) and obj.__module__ == __name__
 ]
