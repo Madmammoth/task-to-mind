@@ -1,45 +1,31 @@
 #!/bin/sh
-set -e
+set -eu
 
 export PATH="/.venv/bin:$PATH"
 
-echo "Waiting for PostgreSQL..."
-python - <<EOF
-import os, socket, time
+wait_seconds=${SERVICE_WAIT_SECONDS:-30}
+case "$wait_seconds" in
+    *[!0-9]*|0*) echo "SERVICE_WAIT_SECONDS must be a positive integer" >&2; exit 2 ;;
+esac
 
-host = os.getenv("POSTGRES_HOST", "postgres")
-port = int(os.getenv("POSTGRES_PORT", 5432))
-
-while True:
-    try:
-        with socket.create_connection((host, port), timeout=1):
-            break
-    except OSError:
-        time.sleep(1)
-EOF
-
-echo "Waiting for Redis..."
-python - <<EOF
-import redis, os, time
-
-r = redis.Redis(
-    host=os.environ["REDIS_HOST"],
-    port=int(os.environ["REDIS_PORT"]),
-    password=os.environ.get("REDIS_PASSWORD")
-)
-
-while True:
-    try:
-        r.ping()
-        break
-    except Exception:
-        time.sleep(1)
-EOF
+for service in PostgreSQL Redis; do
+    echo "Waiting for $service..."
+    timeout -k 2 "$wait_seconds" python -m app.core.wait_for_service "$service" || {
+        status=$?
+        if [ "$status" -eq 124 ]; then
+            echo "Timed out waiting for $service after ${wait_seconds}s" >&2
+        fi
+        exit "$status"
+    }
+done
 
 echo "Applying migrations..."
 python -m alembic upgrade head
 
-export PYTHONPATH="$PYTHONPATH":/app
+# The smoke test supplies a command to run after migrations without polling.
+if [ "$#" -gt 0 ]; then
+    exec "$@"
+fi
 
 echo "Starting bot..."
 exec python -m app.main
