@@ -1,4 +1,4 @@
-# TaskToMind
+# Task to Mind
 
 Telegram-бот для управления задачами (личный ассистент для продуктивности / "second brain").
 
@@ -55,15 +55,15 @@ Telegram-бот для управления задачами (личный ас�
 ### 1. Клонирование
 при помощи HTTPS:
 ```bash
-git clone https://github.com/Madmammoth/TaskToMind_tg_bot.git
+git clone https://github.com/Madmammoth/task-to-mind.git
 ```
 или при помощи SSH:
 ```bash
-git clone git@github.com:Madmammoth/TaskToMind_tg_bot.git
+git clone git@github.com:Madmammoth/task-to-mind.git
 ```
 Затем перейти в папку проекта:
 ```bash
-cd TaskToMind_tg_bot
+cd task-to-mind
 ```
 
 ### 2. Переменные окружения
