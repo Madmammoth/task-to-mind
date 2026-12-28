@@ -29,9 +29,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-async def main():
-    logger.info("Starting bot...")
-
+def build_bot() -> tuple[Bot, Dispatcher]:
     bot = Bot(
         token=config.bot_settings.token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -65,6 +63,12 @@ async def main():
     )
     setup_dishka(container, dp)
 
+    return bot, dp
+
+
+async def main() -> None:
+    logger.info("Starting bot...")
+    bot, dp = build_bot()
     try:
         await dp.start_polling(
             bot, owner_id=config.bot_settings.owner_id.get_secret_value()
@@ -77,4 +81,5 @@ async def main():
         await bot.session.close()
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
