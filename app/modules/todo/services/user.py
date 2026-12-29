@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.crud.task_list import create_default_lists_for_user
 from app.modules.todo.crud.user import (
+    lock_user_profile,
     upsert_user_row,
     create_user_stats,
     assign_default_tags,
@@ -19,7 +20,9 @@ async def upsert_user(
     username: str | None = None,
 ) -> dict[str, Any]:
     """Prepare registration and its activity details in the caller's transaction."""
-    old_user = await session.get(User, telegram_id)
+    # At READ COMMITTED the separate SELECT sees the previous writer’s commit.
+    await lock_user_profile(session, telegram_id)
+    old_user = await session.get(User, telegram_id, populate_existing=True)
     profile = {"first_name": first_name, "last_name": last_name, "username": username}
     changes = {}
     if old_user is not None:

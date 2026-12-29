@@ -7,10 +7,39 @@ from aiogram.methods import DeleteMessage, SendMessage
 from aiogram.types import Message, Update
 from sqlalchemy import text
 
-from app.core.db.session import engine
+from app.core.db.session import engine, session_maker
 from app.main import build_bot
 from app.modules.todo.facade import user as facade
 from app.modules.todo.services import user
+
+
+async def concurrent_upserts(first_name, second_name):
+    """Hold the first write until PostgreSQL confirms the second is waiting."""
+    async with asyncio.timeout(10), asyncio.TaskGroup() as tasks:
+        async with (
+            engine.begin() as connection,
+            session_maker(
+                bind=connection, join_transaction_mode="create_savepoint"
+            ) as first,
+        ):
+            # The facade releases its savepoint. The outer transaction still owns the locks.
+            assert await facade.upsert_user_with_log(first, 333, first_name)
+            second = tasks.create_task(save_profile(second_name))
+            while not await connection.scalar(
+                text(
+                    "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted "
+                    "AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+            ):
+                assert not second.done(), "Second write did not wait for the first"
+                await asyncio.sleep(0.01)
+        # Committing the first write lets the second transaction finish.
+    return second.result()
+
+
+async def save_profile(name):
+    async with session_maker() as session:
+        return await facade.upsert_user_with_log(session, 333, name)
 
 
 async def check_registration():
@@ -119,6 +148,35 @@ async def check_registration():
         assert await rows("SELECT user_id FROM activity_logs WHERE NOT success") == [
             (None,),
             (None,),
+        ]
+
+        registered = await concurrent_upserts("Ann", "Ann")
+        updated = await concurrent_upserts("Carl", "Ben")
+        history = await rows(
+            "SELECT action, extra FROM activity_logs WHERE user_id = 333 ORDER BY log_id"
+        )
+        assert (
+            registered
+            and updated
+            and history
+            == [
+                ("new_user", None),
+                ("update_user", None),
+                ("update_user", {"first_name": {"old": "Ann", "new": "Carl"}}),
+                ("update_user", {"first_name": {"old": "Carl", "new": "Ben"}}),
+            ]
+        ), (registered, updated, history)
+        assert await rows("SELECT first_name FROM users WHERE telegram_id = 333") == [
+            ("Ben",)
+        ]
+        assert await rows(
+            "SELECT count(*) FROM list_accesses WHERE user_id = 333 AND role = 'OWNER'"
+        ) == [(5,)]
+        assert await rows("SELECT count(*) FROM user_stats WHERE user_id = 333") == [
+            (1,)
+        ]
+        assert await rows("SELECT count(*) FROM user_tags WHERE user_id = 333") == [
+            (13,)
         ]
     finally:
         await dispatcher.storage.close()
