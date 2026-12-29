@@ -219,6 +219,8 @@ async def get_user_trash_list_id(
 async def get_user_archive_list_id(
     session: AsyncSession,
     user_id: int,
+    *,
+    lock: bool = False,
 ) -> int | None:
     logger.debug("Получение id Архива пользователя id=%d", user_id)
 
@@ -231,6 +233,10 @@ async def get_user_archive_list_id(
             TaskList.system_type == SystemListTypeEnum.ARCHIVE,
         )
     )
+    if lock:
+        # FOR SHARE allows concurrent completions, but protects both the
+        # archive type and the owner's role against updates and deletion.
+        stmt = stmt.with_for_update(read=True)
     result = await session.execute(stmt)
     archive_list_id = result.scalar_one_or_none()
     logger.debug("Получен id=%s Архива пользователя id=%d", archive_list_id, user_id)

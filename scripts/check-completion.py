@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 
 from app.core.db.session import engine, session_maker
 from app.modules.todo.crud.task_list import fetch_user_lists_raw
@@ -14,10 +14,12 @@ from app.modules.todo.models import (
     AccessRoleEnum,
     ActivityLog,
     LevelEnum,
+    ListAccess,
     SystemListTypeEnum,
     Task,
     TaskAccess,
     TaskInList,
+    TaskList,
     TaskStatusEnum,
     UserAchievement,
     UserStats,
@@ -174,6 +176,111 @@ async def check_completion():
         access = await session.get(TaskAccess, (tid, editor))
         access.role = AccessRoleEnum.EDITOR
 
+    # The editor's access row itself may already be locked by a revocation.
+    async with asyncio.TaskGroup() as group:
+        async with session_maker.begin() as session:
+            await session.execute(
+                delete(TaskAccess).filter_by(task_id=tid, user_id=editor)
+            )
+            pending = group.create_task(click(editor))
+            await wait_for_blocked_request(session, pending)
+    assert not pending.result()
+    await verify(False, 2)
+    async with session_maker.begin() as session:
+        session.add(
+            TaskAccess(
+                task_id=tid,
+                user_id=editor,
+                role=AccessRoleEnum.EDITOR,
+                granted_by=owner,
+            )
+        )
+
+    # Change archive ownership while completion waits on the source link.
+    failures = 2
+    for remove in (False, True):
+        async with asyncio.TaskGroup() as group:
+            async with session_maker.begin() as session:
+                await session.get(TaskInList, (inbox, tid), with_for_update=True)
+                pending = group.create_task(click(editor))
+                await wait_for_blocked_request(session, pending)
+                access = await session.get(ListAccess, (archive, owner))
+                position = access.position
+                if remove:
+                    await session.delete(access)
+                else:
+                    access.role = AccessRoleEnum.VIEWER
+        assert not pending.result(), "Completed into an inaccessible archive"
+        failures += 1
+        await verify(False, failures)
+        async with session_maker.begin() as session:
+            if remove:
+                session.add(
+                    ListAccess(
+                        list_id=archive,
+                        user_id=owner,
+                        granted_by=owner,
+                        role=AccessRoleEnum.OWNER,
+                        position=position,
+                    )
+                )
+            else:
+                access = await session.get(ListAccess, (archive, owner))
+                access.role = AccessRoleEnum.OWNER
+
+    async def try_write(statement):
+        # Close without committing so every probe leaves the fixture intact.
+        async with session_maker() as session:
+            result = await session.execute(statement)
+            assert result.rowcount == 1
+
+    async def check_held_lock(statement):
+        # Reverse direction: the writer must wait for the finishing transaction.
+        blocked = False
+        async with asyncio.TaskGroup() as group:
+
+            async def probe(session, **kwargs):
+                nonlocal blocked
+                if kwargs["success"]:
+                    writer = group.create_task(try_write(statement))
+                    await wait_for_blocked_request(session, writer)
+                    blocked = True
+                    raise RuntimeError("Roll back after checking the lock")
+                await log_activity(session, **kwargs)
+
+            with patch.object(facade, "log_activity", probe):
+                assert not await click(editor)
+        # Assertions in the facade alone could be swallowed by its error handling.
+        assert blocked, f"Completion did not block {statement}"
+
+    for statement in (
+        update(TaskAccess)
+        .filter_by(task_id=tid, user_id=editor)
+        .values(role=AccessRoleEnum.VIEWER),
+        delete(ListAccess).filter_by(list_id=archive, user_id=owner),
+        update(ListAccess)
+        .filter_by(list_id=archive, user_id=owner)
+        .values(role=AccessRoleEnum.VIEWER),
+        update(TaskList)
+        .filter_by(list_id=archive)
+        .values(system_type=SystemListTypeEnum.NONE),
+    ):
+        await check_held_lock(statement)
+        failures += 1
+        await verify(False, failures)
+
+    ambiguous_id = await make_task()
+    async with session_maker.begin() as session:
+        session.add(
+            TaskInList(task_id=ambiguous_id, list_id=ids[SystemListTypeEnum.NONE])
+        )
+    assert not await click(task_id=ambiguous_id)
+    async with session_maker() as session:
+        assert (
+            await session.get(Task, ambiguous_id)
+        ).status == TaskStatusEnum.IN_PROGRESS
+        assert await service.get_list_for_task(session, ambiguous_id) is None
+
     async def race(task_id, first, second, fail_first=False):
         # Hold the first transaction just before commit until the second waits.
         async with asyncio.TaskGroup() as group:
@@ -208,9 +315,9 @@ async def check_completion():
             assert await session.get(TaskInList, (inbox, invalid_id)) is not None
 
     await race(tid, editor, owner)
-    timestamp = await verify(True, 2)
+    timestamp = await verify(True, failures)
     assert not await click()
-    assert await verify(True, 2) == timestamp
+    assert await verify(True, failures) == timestamp
 
     retry_id = await make_task()
     await race(retry_id, owner, editor, fail_first=True)

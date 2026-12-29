@@ -47,7 +47,7 @@ async def test_completion_confirmation(monkeypatch, failure):
         assert log.await_args.kwargs["success"] is False
         assert session.begin.call_count == 2
     else:
-        facade.get_user_archive_list_id.assert_awaited_once_with(session, 5)
+        facade.get_user_archive_list_id.assert_awaited_once_with(session, 5, lock=True)
         assert log.await_args.kwargs["user_id"] == 1
         assert "успешно выполнена" in message
         session.begin.return_value.__aexit__.assert_awaited_once_with(None, None, None)

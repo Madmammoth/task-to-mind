@@ -302,9 +302,11 @@ async def get_list_for_task(
         .join(TaskInList, TaskInList.list_id == TaskList.list_id)
         .where(TaskInList.task_id == task_id)
     )
-    result = await session.execute(stmt)
-    task_list = result.scalar_one_or_none()
-    return task_list
+    lists = (await session.scalars(stmt.limit(2))).all()
+    if len(lists) > 1:
+        logger.error("Task %d belongs to multiple lists", task_id)
+        return None
+    return lists[0] if lists else None
 
 
 async def get_task_access(
@@ -353,6 +355,18 @@ async def complete_task(
     owners = [uid for uid, role in roles.items() if role == AccessRoleEnum.OWNER]
     if len(owners) != 1:
         raise ValueError("Task must have exactly one owner")
+
+    # Wait for the source link before checking archive ownership. The task
+    # lock also prevents new links through the foreign key until commit.
+    links = (
+        select(TaskInList.list_id)
+        .where(TaskInList.task_id == task_id)
+        .order_by(TaskInList.list_id)
+        .limit(2)
+        .with_for_update()
+    )
+    if len((await session.scalars(links)).all()) != 1:
+        raise ValueError("Task must belong to exactly one list")
 
     stmt = (
         update(Task)
