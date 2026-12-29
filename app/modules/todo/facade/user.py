@@ -14,21 +14,19 @@ async def upsert_user_with_log(
     first_name: str,
     last_name: str | None = None,
     username: str | None = None,
-):
-    """
-    Запись лога при добавлении или обновлении
-    данных пользователя в таблице users
-    :param session: сессия СУБД
-    :param user_id: ID пользователя
-    :param first_name: имя пользователя
-    :param last_name: фамилия пользователя
-    :param username: ник пользователя
-    :return: None
-    """
+) -> bool:
+    """Return success only after the profile and activity have been committed."""
     try:
-        data = await upsert_user(session, user_id, first_name, last_name, username)
-        await log_activity(session, success=True, user_id=user_id, **data)
-        logger.debug("Successfully upsert user: %d", user_id)
-    except Exception as e:
-        logger.exception("Failed to upsert user: %s", e)
-        await log_activity(session, "new_user", False, user_id=user_id)
+        async with session.begin():
+            data = await upsert_user(session, user_id, first_name, last_name, username)
+            await log_activity(session, success=True, user_id=user_id, **data)
+    except Exception:
+        logger.exception("Failed to register or update user %d", user_id)
+        try:
+            async with session.begin():
+                # A rolled-back registration has no user row for the foreign key.
+                await log_activity(session, "upsert_user", success=False)
+        except Exception:
+            logger.exception("Failed to record registration failure")
+        return False
+    return True

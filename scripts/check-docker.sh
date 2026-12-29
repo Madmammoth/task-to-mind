@@ -29,6 +29,8 @@ for run in 1 2; do
     grep -Fx 'Startup checks passed' "$log"
 done
 
+timeout -k 5 60 "${compose[@]}" run --rm -T bot python - < scripts/check-registration.py
+
 # Exercise the image CMD without overriding the entrypoint or contacting Telegram.
 "${compose[@]}" create bot
 container=$("${compose[@]}" ps -aq bot)
