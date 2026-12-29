@@ -14,15 +14,10 @@ async def go_selected_task(
     callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
-):
-    logger.debug("Переход к задаче пользователя...")
-    user_id = callback.from_user.id
-    logger.debug("...id=%d", user_id)
+) -> None:
     sub_manager = cast(SubManager, dialog_manager)
-    dialog_manager = sub_manager.manager
     task_id = int(sub_manager.item_id)
-    data = {"task_id": task_id}
     logger.debug(
-        "Пользователем id=%d выбрана задача id=%s, data=%s", user_id, task_id, data
+        "Пользователь id=%d выбрал задачу id=%d", callback.from_user.id, task_id
     )
-    await open_task_card(dialog_manager, data)
+    await open_task_card(sub_manager.manager, task_id)

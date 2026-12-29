@@ -6,45 +6,11 @@ from aiogram_dialog import DialogManager, SubManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.todo.ui.dialogs.common.handlers import open_task_card
 from app.modules.todo.ui.dialogs.states import ListsManagementDialogSG
 from app.modules.todo.facade.task_list import delete_list_with_stats_log
 from app.core.utils.dialog_serialization import from_dialog_safe
 
 logger = logging.getLogger(__name__)
-
-
-async def go_selected_task(
-    callback: CallbackQuery,
-    _widget: Button,
-    dialog_manager: DialogManager,
-):
-    logger.debug("Открытие пользователем...")
-    user_id = callback.from_user.id
-    sub_manager = cast(SubManager, dialog_manager)
-    dialog_manager = sub_manager.manager
-    task_id = int(sub_manager.item_id)
-    logger.debug("...id=%d задачи id=%d", user_id, task_id)
-
-    tasks = from_dialog_safe(dialog_manager.dialog_data.get("tasks", {}))
-    task_title = tasks.get(task_id)
-
-    if not task_title:
-        logger.debug(
-            "Задача id=%d не найдена или не доступна для пользователя id=%d",
-            task_id,
-            user_id,
-        )
-        await callback.answer("Ошибка: задача не найдена.")
-        return
-
-    data = {
-        "task_id": task_id,
-        "task_title": task_title,
-    }
-
-    logger.debug("Выбрана задача id=%d, title=%s", task_id, task_title)
-    await open_task_card(dialog_manager, data)
 
 
 async def go_selected_list(

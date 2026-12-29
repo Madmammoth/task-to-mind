@@ -19,7 +19,6 @@ from app.modules.todo.ui.dialogs.lists_managment.getters import (
     get_list_title_to_delete,
 )
 from app.modules.todo.ui.dialogs.lists_managment.handlers import (
-    go_selected_task,
     go_delete_list_yes,
     go_selected_list,
 )
@@ -28,6 +27,7 @@ from app.modules.todo.ui.dialogs.states import (
     CreateListDialogSG,
     CreateTaskDialogSG,
 )
+from app.modules.todo.ui.dialogs.tasks_management.handlers import go_selected_task
 
 lists_management_dialog = Dialog(
     WindowWithInput(

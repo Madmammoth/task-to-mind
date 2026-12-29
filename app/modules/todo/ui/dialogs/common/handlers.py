@@ -3,7 +3,6 @@ from types import NoneType
 
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
-from aiogram_dialog.api.entities import Data
 from aiogram_dialog.widgets.kbd import Button
 
 from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG
@@ -42,9 +41,11 @@ async def update_dialog_data_from_result(
     dialog_manager.dialog_data.update(result)
 
 
-async def open_task_card(manager: DialogManager, data: Data) -> None:
+async def open_task_card(manager: DialogManager, task_id: int) -> None:
     listing_id = manager.current_context().id
-    await manager.start(state=TaskActionsDialogSG.main_task_window, data=data)
+    await manager.start(
+        state=TaskActionsDialogSG.main_task_window, data={"task_id": task_id}
+    )
     if manager.current_context().id == listing_id:
         # Карточка уже закрылась и показала список внутри start().
         # Пропускаем автоматический show() после обработки нажатия.

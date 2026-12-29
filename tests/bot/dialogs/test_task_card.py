@@ -130,9 +130,16 @@ async def test_available_task(monkeypatch, card_manager):
     parent.render.assert_not_awaited()
 
 
-@pytest.mark.parametrize("custom_list", [False, True], ids=["all", "custom"])
+@pytest.mark.parametrize(
+    ("custom_list", "cached"),
+    [
+        pytest.param(False, True, id="all"),
+        pytest.param(True, True, id="custom"),
+        pytest.param(True, False, id="custom-uncached"),
+    ],
+)
 @pytest.mark.parametrize("expired", [False, True], ids=["valid", "expired"])
-async def test_unavailable_task_callback(monkeypatch, custom_list, expired):
+async def test_unavailable_task_callback(monkeypatch, custom_list, cached, expired):
     read = AsyncMock(return_value=[])
     if custom_list:
         parent = lists_management_dialog
@@ -151,7 +158,11 @@ async def test_unavailable_task_callback(monkeypatch, custom_list, expired):
     listing = stack.push(state, None)
     listing.dialog_data.update(
         to_dialog_safe(
-            {"tasks": {42: "Старая задача"}, "selected_list_id": 5, "lists": {5: "Дом"}}
+            {
+                "tasks": {42: "Старая задача"} if cached else {},
+                "selected_list_id": 5,
+                "lists": {5: "Дом"},
+            }
         )
     )
     storage = AsyncMock()
@@ -207,7 +218,7 @@ async def test_unavailable_task_callback(monkeypatch, custom_list, expired):
 
     assert manager.current_context() is listing
     assert stack.intents == [listing.id]
-    lookup.assert_awaited_once()
+    lookup.assert_awaited_once_with(manager.middleware_data["session"], 7, 42)
     answer.assert_awaited_once_with("Задача недоступна.")
     read.assert_awaited_once()
     if custom_list:
