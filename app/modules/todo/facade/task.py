@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,46 +67,49 @@ async def add_task_with_stats_achievs_log(
 async def complete_task_with_stats_achievs_log(
     session: AsyncSession,
     user_id: int,
-    task_data: dict,
-):
-    """
-    Обновляет базу данных при выполнении задачи
-    :param session: сессия СУБД
-    :param user_id: ID пользователя,
-    который отмечает задачу как выполненную
-    :param task_data: параметры выполненной задачи
-    :return: None
-    """
-    logger.debug("Обновление базы данных при выполнении задачи...")
+    task_data: dict[str, Any],
+) -> bool:
+    """Confirm completion only after all changes and the activity log commit."""
     task_id = task_data.get("task_id")
+    list_id = task_data.get("selected_list_id")
+    if not isinstance(task_id, int) or not isinstance(list_id, int):
+        return False
+
     try:
-        await complete_task(session, task_id)
-        list_id = task_data.get("selected_list_id")
-        archive_list_id = await get_user_archive_list_id(session, user_id)
-        await change_list_for_task(session, task_id, list_id, archive_list_id)
-        await update_users_stats_achievs_on_task_completed(session, task_data)
-        await log_activity(
-            session,
-            action="complete_task",
-            success=True,
-            user_id=user_id,
-            task_id=task_id,
-            extra={"old_list_id": list_id, "new_list_id": archive_list_id},
-        )
-        logger.debug("Обновлена база данных при выполнении задачи id=%d", task_id)
-    except Exception as e:
-        logger.exception(
-            "Ошибка при обновлении базы данных при выполнении задачи id=%d: %s",
-            task_id,
-            e,
-        )
-        await log_activity(
-            session,
-            action="complete_task",
-            success=False,
-            user_id=user_id,
-            task_id=task_id,
-        )
+        async with session.begin():
+            completed = await complete_task(session, task_id, user_id)
+            if completed is None:
+                # A stale or unauthorized callback must not award progress.
+                return False
+            archive_id = await get_user_archive_list_id(session, user_id)
+            if archive_id is None or archive_id == list_id:
+                raise ValueError("No valid archive for task")
+            if not await change_list_for_task(session, task_id, list_id, archive_id):
+                raise ValueError("Task is no longer in the selected list")
+            await update_users_stats_achievs_on_task_completed(session, completed)
+            await log_activity(
+                session,
+                action="complete_task",
+                success=True,
+                user_id=user_id,
+                task_id=task_id,
+                extra={"old_list_id": list_id, "new_list_id": archive_id},
+            )
+    except Exception:
+        logger.exception("Failed to complete task %d", task_id)
+        try:
+            async with session.begin():
+                await log_activity(
+                    session,
+                    action="complete_task",
+                    success=False,
+                    user_id=user_id,
+                    task_id=task_id,
+                )
+        except Exception:
+            logger.exception("Failed to record completion failure for task %d", task_id)
+        return False
+    return True
 
 
 async def not_complete_task_with_stats_achievs_log(

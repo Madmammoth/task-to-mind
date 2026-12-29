@@ -25,26 +25,28 @@ async def go_complete_yes(
     callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
-):
-    logger.debug("Изменение статуса на «Выполнена» задачи...")
+) -> None:
+    if callback.message is None:
+        await callback.answer("Не удалось открыть карточку задачи.", show_alert=True)
+        return
     user_id = callback.from_user.id
-    task_id = dialog_manager.dialog_data.get("task_id")
-    logger.debug("...id=%d пользователем id=%d", task_id, user_id)
     session: AsyncSession = dialog_manager.middleware_data["session"]
-    task_data = from_dialog_safe(dialog_manager.dialog_data)
-    task_title = task_data.get("task_title")
-
-    await complete_task_with_stats_achievs_log(
+    completed = await complete_task_with_stats_achievs_log(
         session=session,
         user_id=user_id,
-        task_data=task_data,
+        task_data=dialog_manager.dialog_data,
     )
 
-    await callback.message.answer(f"Задача\n\n{task_title}\n\nуспешно выполнена!")
+    if completed:
+        task_title = dialog_manager.dialog_data.get("task_title")
+        await callback.message.answer(
+            f"Задача\n\n{task_title}\n\nуспешно выполнена!", parse_mode=None
+        )
+    else:
+        await callback.message.answer(
+            "Не удалось завершить задачу. Проверьте её статус и доступ."
+        )
 
-    logger.debug(
-        "Статус «Выполнена» присвоен задаче id=%d пользователем id=%d", task_id, user_id
-    )
     await dialog_manager.switch_to(
         state=TaskActionsDialogSG.main_task_window,
         show_mode=ShowMode.DELETE_AND_SEND,

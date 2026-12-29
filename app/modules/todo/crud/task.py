@@ -324,19 +324,37 @@ async def get_task_access(
 async def complete_task(
     session: AsyncSession,
     task_id: int,
-) -> None:
-    logger.debug("Установка статуса «Выполнена» у задачи id=%d", task_id)
+    user_id: int,
+) -> dict[str, Any] | None:
+    """Only the request that changes the status receives data for statistics."""
+    access = select(TaskAccess).where(
+        TaskAccess.task_id == task_id,
+        TaskAccess.user_id == user_id,
+        TaskAccess.role.in_([AccessRoleEnum.OWNER, AccessRoleEnum.EDITOR]),
+    )
     stmt = (
         update(Task)
-        .where(Task.task_id == task_id)
+        .where(
+            Task.task_id == task_id,
+            Task.status.in_([TaskStatusEnum.NEW, TaskStatusEnum.IN_PROGRESS]),
+            access.exists(),
+        )
         .values(
             status=TaskStatusEnum.DONE,
             completed_at=func.now(),
             updated_at=func.now(),
         )
+        .returning(
+            Task.task_id,
+            Task.priority,
+            Task.urgency,
+            Task.parent_task_id,
+            Task.is_shared,
+            Task.deadline,
+        )
     )
-    await session.execute(stmt)
-    logger.debug("Задача id=%d выполнена", task_id)
+    row = (await session.execute(stmt)).mappings().one_or_none()
+    return dict(row) if row is not None else None
 
 
 async def get_task_users(
@@ -455,7 +473,7 @@ async def change_list_for_task(
     task_id: int,
     old_list_id: int,
     new_list_id: int,
-) -> None:
+) -> bool:
     logger.debug(
         "Изменение у задачи id=%d связи со списком id=%d на связь со списком id=%d",
         task_id,
@@ -474,14 +492,9 @@ async def change_list_for_task(
             previous_list_id=old_list_id,
             updated_at=func.now(),
         )
+        .returning(TaskInList.task_id)
     )
-    await session.execute(stmt)
-    logger.debug(
-        "Изменена у задачи id=%d связь со списком id=%d на связь со списком id=%d",
-        task_id,
-        old_list_id,
-        new_list_id,
-    )
+    return await session.scalar(stmt) is not None
 
 
 async def cancel_task(
