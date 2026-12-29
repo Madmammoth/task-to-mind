@@ -81,7 +81,7 @@ async def complete_task_with_stats_achievs_log(
             if completed is None:
                 # A stale or unauthorized callback must not award progress.
                 return False
-            archive_id = await get_user_archive_list_id(session, user_id)
+            archive_id = await get_user_archive_list_id(session, completed["owner_id"])
             if archive_id is None or archive_id == list_id:
                 raise ValueError("No valid archive for task")
             if not await change_list_for_task(session, task_id, list_id, archive_id):

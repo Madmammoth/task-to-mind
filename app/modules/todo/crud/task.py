@@ -327,18 +327,36 @@ async def complete_task(
     user_id: int,
 ) -> dict[str, Any] | None:
     """Only the request that changes the status receives data for statistics."""
-    access = select(TaskAccess).where(
-        TaskAccess.task_id == task_id,
-        TaskAccess.user_id == user_id,
-        TaskAccess.role.in_([AccessRoleEnum.OWNER, AccessRoleEnum.EDITOR]),
-    )
-    stmt = (
-        update(Task)
+    # Lock the task first. At READ COMMITTED the next statement sees role
+    # changes committed while this request was waiting for the task.
+    active_task = (
+        select(Task.task_id)
         .where(
             Task.task_id == task_id,
             Task.status.in_([TaskStatusEnum.NEW, TaskStatusEnum.IN_PROGRESS]),
-            access.exists(),
         )
+        .with_for_update()
+    )
+    if await session.scalar(active_task) is None:
+        return None
+
+    # Keep membership stable until the archive move and all awards commit.
+    access = (
+        select(TaskAccess.user_id, TaskAccess.role)
+        .where(TaskAccess.task_id == task_id)
+        .order_by(TaskAccess.user_id)
+        .with_for_update()
+    )
+    roles = dict((await session.execute(access)).tuples().all())
+    if roles.get(user_id) not in (AccessRoleEnum.OWNER, AccessRoleEnum.EDITOR):
+        return None
+    owners = [uid for uid, role in roles.items() if role == AccessRoleEnum.OWNER]
+    if len(owners) != 1:
+        raise ValueError("Task must have exactly one owner")
+
+    stmt = (
+        update(Task)
+        .where(Task.task_id == task_id)
         .values(
             status=TaskStatusEnum.DONE,
             completed_at=func.now(),
@@ -351,10 +369,11 @@ async def complete_task(
             Task.parent_task_id,
             Task.is_shared,
             Task.deadline,
+            Task.completed_at,
         )
     )
-    row = (await session.execute(stmt)).mappings().one_or_none()
-    return dict(row) if row is not None else None
+    row = (await session.execute(stmt)).mappings().one()
+    return {**row, "owner_id": owners[0]}
 
 
 async def get_task_users(
@@ -374,6 +393,8 @@ async def get_task_users(
                 ]
             ),
         )
+        # Acquire statistics locks in the same order across shared tasks.
+        .order_by(User.telegram_id)
     )
 
     result = await session.scalars(stmt)
@@ -425,7 +446,11 @@ def get_stats_and_achievs_categories(
         if task_data.get("is_shared"):
             categories.append("shared_tasks_completed")
         if deadline := task_data.get("deadline"):
-            if datetime.now(timezone.utc) < deadline:
+            completed_at = task_data["completed_at"]
+            if isinstance(completed_at, str):
+                # The legacy reopen flow still passes a formatted card date.
+                completed_at = datetime.now(timezone.utc)
+            if completed_at < deadline:
                 categories.append("tasks_completed_before_deadline")
             else:
                 categories.append("tasks_completed_after_deadline")
