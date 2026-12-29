@@ -1,5 +1,10 @@
+from typing import cast
+
 from aiogram import F
-from aiogram_dialog import Dialog, StartMode
+from aiogram.types import CallbackQuery
+from aiogram_dialog import Dialog, DialogManager, ShowMode, StartMode
+from aiogram_dialog.api.entities import NewMessage
+from aiogram_dialog.manager.manager import ManagerImpl
 from aiogram_dialog.widgets.kbd import (
     Back,
     Button,
@@ -9,27 +14,51 @@ from aiogram_dialog.widgets.kbd import (
     Start,
     SwitchTo,
 )
-from aiogram_dialog.widgets.text import Format, Const, List
+from aiogram_dialog.widgets.text import Const, Format, List
 
 from app.modules.todo.ui.dialogs.common.getters import get_dialog_data
 from app.modules.todo.ui.dialogs.common.handlers import (
-    update_dialog_data_from_start,
     update_dialog_data_from_result,
+    update_dialog_data_from_start,
 )
 from app.modules.todo.ui.dialogs.components import WindowWithInput, WindowWithoutInput
-from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG, StartSG
+from app.modules.todo.ui.dialogs.states import StartSG, TaskActionsDialogSG
 from app.modules.todo.ui.dialogs.task_actions.getters import get_task
 from app.modules.todo.ui.dialogs.task_actions.handlers import (
-    go_complete_yes,
-    go_not_complete_yes,
     go_cancel_yes,
+    go_complete_yes,
+    go_delete_task_yes,
     go_not_cancel_yes,
+    go_not_complete_yes,
     go_to_list_selection,
     postpone,
-    go_delete_task_yes,
 )
 
-task_actions_dialog = Dialog(
+
+class TaskActionsDialog(Dialog):
+    async def render(self, manager: DialogManager) -> NewMessage:
+        if manager.current_context().state != TaskActionsDialogSG.main_task_window:
+            return await super().render(manager)
+        if await get_task(manager, manager.middleware_data["event_from_user"]):
+            return await super().render(manager)
+
+        notice = "Задача недоступна."
+        if isinstance(manager.event, CallbackQuery):
+            await manager.event.answer(notice)
+        # Внешний show отправит список. Отключаем отправку внутри done.
+        previous_mode = manager.show_mode
+        try:
+            await manager.done(show_mode=ShowMode.NO_UPDATE)
+        finally:
+            manager.show_mode = previous_mode
+        parent = cast(ManagerImpl, manager).dialog()
+        message = await parent.render(manager)
+        if not isinstance(manager.event, CallbackQuery):
+            message.text = f"{notice}\n\n{message.text or ''}"
+        return message
+
+
+task_actions_dialog = TaskActionsDialog(
     WindowWithInput(
         Format("{task_title}"),
         Format("{description}", when="description"),
@@ -163,7 +192,7 @@ task_actions_dialog = Dialog(
             state=StartSG.start_window,
             mode=StartMode.RESET_STACK,
         ),
-        getter=get_task,
+        getter=get_dialog_data,
         state=TaskActionsDialogSG.main_task_window,
     ),
     WindowWithInput(
