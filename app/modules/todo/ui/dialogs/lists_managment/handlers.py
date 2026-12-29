@@ -6,10 +6,8 @@ from aiogram_dialog import DialogManager, SubManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.todo.ui.dialogs.states import (
-    ListsManagementDialogSG,
-    TaskActionsDialogSG,
-)
+from app.modules.todo.ui.dialogs.common.handlers import open_task_card
+from app.modules.todo.ui.dialogs.states import ListsManagementDialogSG
 from app.modules.todo.facade.task_list import delete_list_with_stats_log
 from app.core.utils.dialog_serialization import from_dialog_safe
 
@@ -46,7 +44,7 @@ async def go_selected_task(
     }
 
     logger.debug("Выбрана задача id=%d, title=%s", task_id, task_title)
-    await dialog_manager.start(state=TaskActionsDialogSG.main_task_window, data=data)
+    await open_task_card(dialog_manager, data)
 
 
 async def go_selected_list(

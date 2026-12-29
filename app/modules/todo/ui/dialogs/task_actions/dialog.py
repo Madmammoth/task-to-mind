@@ -1,6 +1,7 @@
 from typing import cast
 
 from aiogram import F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 from aiogram_dialog import Dialog, DialogManager, ShowMode, StartMode
 from aiogram_dialog.api.entities import NewMessage
@@ -43,8 +44,15 @@ class TaskActionsDialog(Dialog):
             return await super().render(manager)
 
         notice = "Задача недоступна."
+        notified = False
         if isinstance(manager.event, CallbackQuery):
-            await manager.event.answer(notice)
+            try:
+                await manager.event.answer(notice)
+                notified = True
+            except TelegramBadRequest as error:
+                if "query is too old" not in error.message.lower():
+                    raise
+
         # Внешний show отправит список. Отключаем отправку внутри done.
         previous_mode = manager.show_mode
         try:
@@ -53,7 +61,7 @@ class TaskActionsDialog(Dialog):
             manager.show_mode = previous_mode
         parent = cast(ManagerImpl, manager).dialog()
         message = await parent.render(manager)
-        if not isinstance(manager.event, CallbackQuery):
+        if not notified:
             message.text = f"{notice}\n\n{message.text or ''}"
         return message
 

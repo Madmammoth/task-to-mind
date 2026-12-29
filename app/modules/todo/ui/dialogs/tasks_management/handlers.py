@@ -5,7 +5,7 @@ from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, SubManager
 from aiogram_dialog.widgets.kbd import Button
 
-from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG
+from app.modules.todo.ui.dialogs.common.handlers import open_task_card
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,4 @@ async def go_selected_task(
     logger.debug(
         "Пользователем id=%d выбрана задача id=%s, data=%s", user_id, task_id, data
     )
-    await dialog_manager.start(
-        state=TaskActionsDialogSG.main_task_window,
-        data=data,
-    )
+    await open_task_card(dialog_manager, data)
