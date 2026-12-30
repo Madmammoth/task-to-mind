@@ -72,17 +72,30 @@ async def add_task_with_stats_achievs_log(
     session: AsyncSession,
     user_id: int,
     task_data: dict[str, Any],
+    *,
+    verify_previous: bool = False,
 ) -> CreationResult:
     if not task_data.get("creation_id"):
         return CreationResult.FAILED
     task_data = {"priority": LevelEnum.LOW, "urgency": LevelEnum.LOW, **task_data}
     committing = False
+    checking_previous = verify_previous
     try:
         async with session.begin():
             key = UUID(task_data["creation_id"])
             await lock_creation(session, key, cancel=False)
             if await creation_cancelled(session, user_id, key):
                 return CreationResult.CANCELLED
+            if checking_previous:
+                owned = await owns_created_task(session, user_id, key)
+                if owned is not None:
+                    return (
+                        CreationResult.ALREADY_CREATED
+                        if owned
+                        else CreationResult.UNKNOWN
+                    )
+                # Only a missing task allows a fresh attempt and its failure log.
+                checking_previous = False
             list_id, task_id = await db_add_task(session, user_id, task_data)
             await update_stats_achievs_on_task_added(session, user_id, task_data)
             await log_activity(
@@ -101,7 +114,9 @@ async def add_task_with_stats_achievs_log(
         state = (
             getattr(exc.orig, "sqlstate", None) if isinstance(exc, DBAPIError) else None
         )
-        if committing and (not state or state.startswith("08") or state == "40003"):
+        if checking_previous or (
+            committing and (not state or state.startswith("08") or state == "40003")
+        ):
             logger.exception("Could not confirm task creation for user %d", user_id)
             return CreationResult.UNKNOWN
 

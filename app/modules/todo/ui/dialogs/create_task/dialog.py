@@ -1,3 +1,5 @@
+from functools import partial
+
 from aiogram.enums import ContentType
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.input import TextInput, MessageInput
@@ -267,7 +269,9 @@ create_task_dialog = Dialog(
             "Не удалось подтвердить сохранение задачи. Возможно, задача уже создана. Повторная проверка не создаст копию."
         ),
         Button(
-            Const("Проверить и сохранить"), id="verify_creation", on_click=go_save_yes
+            Const("Проверить и сохранить"),
+            id="verify_creation",
+            on_click=partial(go_save_yes, verify_previous=True),
         ),
         state=CreateTaskDialogSG.verify_creation_window,
     ),

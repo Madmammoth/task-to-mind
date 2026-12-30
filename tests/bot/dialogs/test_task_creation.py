@@ -246,6 +246,51 @@ async def test_denied_list_cannot_hide_lookup_error(monkeypatch):
     )
 
 
+@pytest.mark.parametrize(
+    "failure", ["lock_creation", "creation_cancelled", "owns_created_task"]
+)
+async def test_failed_verification_is_not_a_failed_creation(monkeypatch, failure):
+    session = MagicMock(spec=AsyncSession)
+    insert = AsyncMock(return_value=(3, 4))
+    log = AsyncMock()
+    monkeypatch.setattr(facade, "creation_cancelled", AsyncMock(return_value=False))
+    monkeypatch.setattr(facade, failure, AsyncMock(side_effect=ConnectionError))
+    monkeypatch.setattr(facade, "db_add_task", insert)
+    monkeypatch.setattr(facade, "log_activity", log)
+    result = await facade.add_task_with_stats_achievs_log(
+        session, 1, make_default_task_data(2, "Дело"), verify_previous=True
+    )
+    assert result is facade.CreationResult.UNKNOWN
+    insert.assert_not_awaited()
+    log.assert_not_awaited()
+
+
+@pytest.mark.parametrize("fail_insert", [True, False])
+async def test_missing_task_after_verification_allows_new_attempt(
+    monkeypatch, fail_insert
+):
+    session = MagicMock(spec=AsyncSession)
+    log = AsyncMock()
+    insert = AsyncMock(
+        return_value=(3, 4), side_effect=RuntimeError if fail_insert else None
+    )
+    monkeypatch.setattr(facade, "creation_cancelled", AsyncMock(return_value=False))
+    monkeypatch.setattr(facade, "owns_created_task", AsyncMock(return_value=None))
+    monkeypatch.setattr(facade, "db_add_task", insert)
+    monkeypatch.setattr(facade, "update_stats_achievs_on_task_added", AsyncMock())
+    monkeypatch.setattr(facade, "log_activity", log)
+    result = await facade.add_task_with_stats_achievs_log(
+        session, 1, make_default_task_data(2, "Дело"), verify_previous=True
+    )
+    expected = (
+        facade.CreationResult.FAILED if fail_insert else facade.CreationResult.CREATED
+    )
+    assert result is expected
+    insert.assert_awaited_once()
+    log.assert_awaited_once()
+    assert log.await_args.kwargs["success"] is not fail_insert
+
+
 async def test_cancel_after_save_cannot_report_cancellation(monkeypatch):
     from app.modules.todo.ui.dialogs.create_task.handlers import go_cancel_yes
 

@@ -1,5 +1,4 @@
 import logging
-from dataclasses import replace
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -11,12 +10,14 @@ from aiogram.exceptions import (
 from aiogram.fsm.state import State
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import DialogManager, ShowMode
-from aiogram_dialog.api.internal import STORAGE_KEY
 from aiogram_dialog.widgets.input import ManagedTextInput, MessageInput
 from aiogram_dialog.widgets.kbd import Button
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.todo.ui.dialogs.common.handlers import reply_to_input
+from app.modules.todo.ui.dialogs.common.handlers import (
+    reply_to_input,
+    save_dialog_context,
+)
 from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG
 from app.modules.todo.models import LevelEnum
 from app.modules.todo.facade.task import (
@@ -106,14 +107,6 @@ def _creation_id(manager: DialogManager, user_id: int) -> str:
     return str(uuid5(NAMESPACE_URL, f"tasktomind:{user_id}:{context_id}:{message_id}"))
 
 
-async def _checkpoint(manager: DialogManager, recovery: State) -> None:
-    # aiogram-dialog normally saves after rendering. Persist the safe fallback
-    # first: rendering itself may fail. Standalone calls have no dialog storage.
-    storage = manager.middleware_data.get(STORAGE_KEY)
-    if storage is not None:
-        await storage.save_context(replace(manager.current_context(), state=recovery))
-
-
 async def _finish_creation(
     callback: CallbackQuery,
     manager: DialogManager,
@@ -143,6 +136,8 @@ async def go_save_yes(
     callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
+    *,
+    verify_previous: bool = False,
 ) -> None:
     if callback.message is None or callback.bot is None:
         await callback.answer("Не удалось открыть форму задачи.", show_alert=True)
@@ -158,11 +153,12 @@ async def go_save_yes(
         return
     task_data["creation_id"] = _creation_id(dialog_manager, user_id)
     recovery = CreateTaskDialogSG.verify_creation_window
-    await _checkpoint(dialog_manager, recovery)
+    await save_dialog_context(dialog_manager, fallback=recovery)
     result = await add_task_with_stats_achievs_log(
         session=session,
         user_id=user_id,
         task_data=task_data,
+        verify_previous=verify_previous,
     )
 
     if result in (CreationResult.FAILED, CreationResult.LIST_UNAVAILABLE):
@@ -181,7 +177,7 @@ async def go_cancel_yes(
 ) -> None:
     user_id = callback.from_user.id
     recovery = CreateTaskDialogSG.verify_cancel_window
-    await _checkpoint(dialog_manager, recovery)
+    await save_dialog_context(dialog_manager, fallback=recovery)
     result = await cancel_task_creation(
         dialog_manager.middleware_data["session"],
         user_id,

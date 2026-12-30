@@ -45,7 +45,9 @@ def build_bot() -> tuple[Bot, Dispatcher]:
     key_builder = DefaultKeyBuilder(with_destiny=True)
     storage = RedisStorage(redis=redis_client, key_builder=key_builder)
 
-    dp = Dispatcher(storage=storage)
+    # aiogram-dialog reads the callback context before locking its stack.
+    # Serialize updates for this user in this chat before that first read.
+    dp = Dispatcher(storage=storage, events_isolation=storage.create_isolation())
 
     logger.info("Including routers...")
     dp.include_routers(*routers)

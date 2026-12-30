@@ -1,14 +1,30 @@
 import logging
+from dataclasses import replace
 from types import NoneType
 
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.fsm.state import State
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
+from aiogram_dialog.api.internal import STORAGE_KEY
 from aiogram_dialog.widgets.kbd import Button
 
 from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG
 
 logger = logging.getLogger(__name__)
+
+
+async def save_dialog_context(
+    manager: DialogManager, *, fallback: State | None = None
+) -> None:
+    """Persist before rendering or answering a callback can interrupt the normal save."""
+    storage = manager.middleware_data.get(STORAGE_KEY)
+    if storage is None:  # Standalone handler calls have no dialog storage.
+        return
+    context = manager.current_context()
+    if fallback is not None:
+        context = replace(context, state=fallback)
+    await storage.save_context(context)
 
 
 async def reply_to_input(

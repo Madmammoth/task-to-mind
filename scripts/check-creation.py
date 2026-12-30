@@ -3,6 +3,7 @@
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from uuid import UUID
 
 from sqlalchemy import event, func, select, text, update
 from sqlalchemy.exc import DBAPIError
@@ -435,6 +436,8 @@ async def check_reused_session():
 
 async def check_dialog():
     """Drive both entry points through real callback payloads and Redis."""
+    from aiogram.exceptions import TelegramNetworkError, TelegramServerError
+    from aiogram.fsm.storage.base import StorageKey
     from aiogram.methods import (
         AnswerCallbackQuery,
         DeleteMessage,
@@ -442,12 +445,13 @@ async def check_dialog():
         SendMessage,
     )
     from aiogram.types import Message, Update
+    from aiogram_dialog.context.storage import StorageProxy
+    from redis.asyncio.lock import Lock
+    from sqlalchemy.orm import Session
     from app.main import build_bot
 
     bot, dispatcher = build_bot()
-    uid = 820
-    chat = dict(id=uid, type="private")
-    user = dict(id=uid, is_bot=False, first_name="Dialog")
+    uid = 821
     window = None
     failures = []
     reject_reply = False
@@ -475,7 +479,7 @@ async def check_dialog():
         message = Message(
             message_id=getattr(method, "message_id", 1000 + len(replies)),
             date=1700000000,
-            chat=chat,
+            chat=dict(id=uid, type="private"),
             text=method.text,
             reply_markup=method.reply_markup,
             from_user=dict(id=bot.id, is_bot=True, first_name="Bot"),
@@ -487,6 +491,7 @@ async def check_dialog():
     async def feed(value, button=False, source=None):
         nonlocal number
         number += 1
+        user = dict(id=uid, is_bot=False, first_name="Dialog")
         if button:
             source = source or window
             (key,) = [
@@ -516,14 +521,199 @@ async def check_dialog():
                     "message_id": number,
                     "date": 1700000000,
                     "text": value,
-                    "chat": chat,
+                    "chat": dict(id=uid, type="private"),
                     "entities": entities,
                 }
             )
         await dispatcher.feed_update(bot, Update(update_id=number, **payload))
 
+    async def current():
+        async def read(destiny):
+            return await dispatcher.storage.get_data(
+                StorageKey(bot_id=bot.id, chat_id=uid, user_id=uid, destiny=destiny)
+            )
+
+        stack = await read("aiogd:stack:")
+        context = await read(f"aiogd:context:{stack['intents'][-1]}")
+        return context["state"].split(":")[-1], context["dialog_data"].get(
+            "creation_id"
+        )
+
+    async def journal():
+        async with session_maker() as session:
+            return list(
+                await session.scalars(
+                    select(ActivityLog.success)
+                    .filter_by(user_id=uid, action="create_task")
+                    .order_by(ActivityLog.log_id)
+                )
+            )
+
+    async def check_draft(key, created, cancelled, total):
+        async with session_maker() as session:
+            task = (
+                await session.scalars(select(Task).filter_by(creation_id=UUID(key)))
+            ).one_or_none()
+            assert (task is not None) == created
+            mark = await session.get(CancelledTaskCreation, (uid, UUID(key)))
+            assert (mark is not None) == cancelled
+            assert (await session.get(UserStats, uid)).tasks_created == total
+            if task:
+                owner = await session.get(TaskAccess, (task.task_id, uid))
+                assert owner.role == AccessRoleEnum.OWNER
+                assert (
+                    await session.scalars(
+                        select(ActivityLog).filter_by(
+                            user_id=uid,
+                            task_id=task.task_id,
+                            action="create_task",
+                            success=True,
+                        )
+                    )
+                ).one()
+
+    def lost(session):
+        raise ConnectionError("lost confirmation")
+
+    async def open_save(title, *, cancel=False):
+        await feed("/start")
+        await feed(title)
+        await feed("Новая задача", True)
+        await feed("Отмена" if cancel else "Сохранить", True)
+        return window
+
+    async def check_retry_timeout():
+        await open_save("Retry timeout")
+        _, key = await current()
+        event.listen(Session, "after_commit", lost, once=True)
+        try:
+            await feed("Да", True)
+        finally:
+            event.remove(Session, "after_commit", lost)
+        assert await current() == ("verify_creation_window", key)
+        lock = facade.lock_creation
+        errors = []
+
+        async def limited(session, *args, **kwargs):
+            await session.execute(text("SET LOCAL lock_timeout='200ms'"))
+            try:
+                await lock(session, *args, **kwargs)
+            except DBAPIError as exc:
+                errors.append(exc.orig.sqlstate)
+                raise
+
+        before = len(replies)
+        async with session_maker.begin() as other:
+            await lock(other, UUID(key), cancel=True)
+            with patch.object(facade, "lock_creation", limited):
+                await feed("Проверить и сохранить", True)
+        assert errors == ["55P03"], errors
+        assert await current() == ("verify_creation_window", key)
+        await check_draft(key, created=True, cancelled=False, total=1)
+        messages = replies[before:]
+        history = await journal()
+        assert history == [True] and not any(
+            "Не удалось создать" in r for r in messages
+        ), (history, messages)
+        await feed("Проверить и сохранить", True)
+        assert "уже была" in replies[-2]
+        await check_draft(key, created=True, cancelled=False, total=1)
+        assert await journal() == [True]
+
+    async def check_overlap(cancel):
+        confirmation = await open_save(f"Overlap {cancel}", cancel=cancel)
+        _, key = await current()
+        checkpoint = asyncio.Event()
+        competing = asyncio.Event()
+        save, load = StorageProxy.save_context, StorageProxy.load_context
+        acquire = Lock.do_acquire
+
+        async def pause_save(proxy, context):
+            if not checkpoint.is_set():
+                checkpoint.set()
+                await competing.wait()
+            await save(proxy, context)
+
+        # Release the first handler when the second has either read stale
+        # data (regression) or actually encountered the busy Redis lock.
+        async def observe_load(proxy, intent):
+            context = await load(proxy, intent)
+            if checkpoint.is_set():
+                competing.set()
+            return context
+
+        async def observe_lock(lock, *args, **kwargs):
+            acquired = await acquire(lock, *args, **kwargs)
+            if not acquired:
+                competing.set()
+            return acquired
+
+        if not cancel:
+            failures.append(TelegramServerError)
+        with (
+            patch.object(StorageProxy, "save_context", pause_save),
+            patch.object(StorageProxy, "load_context", observe_load),
+            patch.object(Lock, "do_acquire", observe_lock),
+            patch.object(
+                facade, "owns_created_task", side_effect=RuntimeError("lookup")
+            ),
+        ):
+            async with asyncio.timeout(6), asyncio.TaskGroup() as group:
+                group.create_task(feed("Да", True, confirmation))
+                await checkpoint.wait()
+                group.create_task(feed("Нет", True, confirmation))
+        expected = "verify_cancel_window" if cancel else "verify_creation_window"
+        actual = await current()
+        assert actual == (expected, key), (expected, actual)
+        label = "Проверить отмену" if cancel else "Проверить и сохранить"
+        assert [b.text for row in window.reply_markup.inline_keyboard for b in row] == [
+            label
+        ]
+        total = 1 if cancel else 2
+        await check_draft(key, created=not cancel, cancelled=False, total=total)
+        await feed(label, True)
+        await check_draft(key, created=not cancel, cancelled=cancel, total=total)
+
+    async def check_cancel_ack():
+        await open_save("Lost callback answer", cancel=True)
+        _, old = await current()
+
+        async def lose_answer(bot, method, **kwargs):
+            if isinstance(method, AnswerCallbackQuery):
+                raise TelegramNetworkError(method=method, message="answer lost")
+            return await transport(bot, method, **kwargs)
+
+        with patch.object(bot.session, "make_request", lose_answer):
+            try:
+                await feed("Да", True)
+            except TelegramNetworkError as exc:
+                assert isinstance(exc.method, AnswerCallbackQuery)
+            else:
+                raise AssertionError("Expected callback answer failure")
+        assert "было отменено" in replies[-2] and "новый список" in window.text
+        parent = await current()
+        await feed("Новая задача", True)
+        _, new = await current()
+        assert parent == ("predict_window", None) and new != old, (parent, old, new)
+        await feed("Сохранить", True)
+        await feed("Да", True)
+        assert "успешно добавлена" in replies[-2]
+        await check_draft(old, created=False, cancelled=True, total=3)
+        await check_draft(new, created=True, cancelled=False, total=3)
+        assert await journal() == [True] * 3
+
     bot.session.make_request = transport
     try:
+        # Use both PostgreSQL slots before Dishka opens its separate pool.
+        await dispatcher.storage.redis.set(f"user:{uid}:last_active", "1", ex=60)
+        await check_retry_timeout()
+        await engine.dispose()
+        await check_overlap(True)
+        await check_overlap(False)
+        await check_cancel_ack()
+        print("Creation recovery checks passed")
+        uid = 820
+        replies.clear()
         # Smoke has two slots. Reserve one for Dishka's separate list getter pool.
         await dispatcher.storage.redis.set(f"user:{uid}:last_active", "1", ex=60)
         await feed("/start")
@@ -573,11 +763,6 @@ async def check_dialog():
                 ("Dialog smoke", "Remember me", "HIGH", "MEDIUM", "Работа"),
                 ("From prediction", None, "LOW", "LOW", "Входящие"),
             ], rows
-        from sqlalchemy.orm import Session
-
-        def lost(session):
-            raise ConnectionError("lost confirmation")
-
         await feed("Lost commit")
         await feed("Новая задача", True)
         await feed("Сохранить", True)
@@ -635,17 +820,6 @@ async def check_dialog():
                 )
                 == 2
             )
-        from aiogram.exceptions import (
-            TelegramNetworkError,
-            TelegramServerError,
-        )
-
-        async def open_save(title):
-            await feed("/start")
-            await feed(title)
-            await feed("Новая задача", True)
-            await feed("Сохранить", True)
-            return window
 
         async def check_delivery(title, errors):
             confirmation = await open_save(title)

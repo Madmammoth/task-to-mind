@@ -4,7 +4,10 @@ from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
 
-from app.modules.todo.ui.dialogs.common.handlers import reply_to_input
+from app.modules.todo.ui.dialogs.common.handlers import (
+    reply_to_input,
+    save_dialog_context,
+)
 from app.modules.todo.ui.dialogs.create_task.handlers import (
     draft_window,
     make_default_task_data,
@@ -100,6 +103,7 @@ async def on_predict_dialog_process_result(
         if isinstance(_start_data, dict) and _start_data.get("creation_id"):
             # Reopening an explicitly cancelled draft starts a new operation.
             dialog_manager.dialog_data.pop("creation_id", None)
+            await save_dialog_context(dialog_manager)
         logger.debug("Предыдущий диалог закрыт без возвращения данных")
         return
     logger.debug("Возврат к предыдущему диалогу")
