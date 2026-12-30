@@ -1,11 +1,13 @@
 import logging
 from datetime import datetime, timezone
 from typing import Any, Sequence
+from uuid import UUID
 
-from sqlalchemy import select, update, and_, exists, func, delete, Select
+from sqlalchemy import select, update, and_, exists, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.models import (
+    SystemListTypeEnum,
     TaskAccess,
     AccessRoleEnum,
     Task,
@@ -57,56 +59,44 @@ async def mark_task_in_process(
     await session.commit()
 
 
-def make_list_query_by_list_id(
-    user_id: int,
-    list_id: int,
-) -> Select[tuple[TaskList]]:
-    logger.debug(
-        "Составление для пользователя id=%d запроса списка id=%d",
-        user_id,
-        list_id,
-    )
-    list_query = (
-        select(TaskList)
+async def creation_list_id(
+    session: AsyncSession, user_id: int, list_id: int | None
+) -> int | None:
+    query = (
+        select(TaskList.list_id)
         .join(ListAccess)
         .where(
-            TaskList.list_id == list_id,
             ListAccess.user_id == user_id,
-            ListAccess.role.in_(
-                [
-                    AccessRoleEnum.OWNER,
-                    AccessRoleEnum.EDITOR,
-                ]
+            ListAccess.role.in_([AccessRoleEnum.OWNER, AccessRoleEnum.EDITOR]),
+            TaskList.system_type.not_in(
+                [SystemListTypeEnum.ARCHIVE, SystemListTypeEnum.TRASH]
             ),
         )
+        .with_for_update(read=True)
     )
-    return list_query
+    if list_id is None:
+        query = query.where(
+            TaskList.system_type == SystemListTypeEnum.INBOX,
+            ListAccess.role == AccessRoleEnum.OWNER,
+        )
+    else:
+        query = query.where(TaskList.list_id == list_id)
+    return (await session.execute(query)).scalar_one_or_none()
 
 
-def make_list_query_by_list_title(
-    user_id: int,
-    list_title: str,
-) -> Select[tuple[TaskList]]:
-    logger.debug(
-        "Составление для пользователя id=%d запроса списка «%s»",
-        user_id,
-        list_title,
-    )
-    list_query = (
-        select(TaskList)
-        .join(ListAccess)
+async def owns_created_task(
+    session: AsyncSession, user_id: int, creation_id: UUID
+) -> bool:
+    query = (
+        select(Task.task_id)
+        .join(TaskAccess, TaskAccess.task_id == Task.task_id)
         .where(
-            TaskList.title == list_title,
-            ListAccess.user_id == user_id,
-            ListAccess.role.in_(
-                [
-                    AccessRoleEnum.OWNER,
-                    AccessRoleEnum.EDITOR,
-                ]
-            ),
+            Task.creation_id == creation_id,
+            TaskAccess.user_id == user_id,
+            TaskAccess.role == AccessRoleEnum.OWNER,
         )
     )
-    return list_query
+    return await session.scalar(query) is not None
 
 
 async def create_task(
@@ -114,6 +104,9 @@ async def create_task(
     task_data: dict[str, Any],
 ) -> Task:
     task = Task(
+        creation_id=UUID(task_data["creation_id"])
+        if "creation_id" in task_data
+        else None,
         title=task_data["task_title"],
         description=task_data["task_description"],
         message_id=task_data.get("message_id"),

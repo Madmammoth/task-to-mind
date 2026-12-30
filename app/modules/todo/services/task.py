@@ -19,8 +19,7 @@ from app.modules.todo.crud.stats import (
     update_user_stats_on_task_uncanceled,
 )
 from app.modules.todo.crud.task import (
-    make_list_query_by_list_id,
-    make_list_query_by_list_title,
+    creation_list_id,
     create_task,
     create_list_task_link,
     create_task_access,
@@ -42,60 +41,25 @@ from app.core.locales.ru import (
 logger = logging.getLogger(__name__)
 
 
+class CreationListUnavailable(Exception):
+    """The selected list is no longer writable."""
+
+
 async def db_add_task(
     session: AsyncSession,
     user_id: int,
-    task_data: dict,
-):
-    """
-    Добавление задачи пользователем
-    :param session: сессия СУБД
-    :param user_id: ID пользователя
-    :param task_data: настройки задачи
-    """
-    logger.debug(
-        "Внесение изменений в базу данных при создании задачи пользователем id=%d",
-        user_id,
-    )
-    try:
-        if "selected_list_id" in task_data:
-            logger.debug("Формирование запроса списка через id")
-            list_id = task_data["selected_list_id"]
-            list_query = make_list_query_by_list_id(user_id, list_id)
-        else:
-            logger.debug("Формирование запроса списка через наименование...")
-            list_title = task_data.get("selected_list_title", "Входящие")
-            logger.debug("...«%s»", list_title)
-            list_query = make_list_query_by_list_title(user_id, list_title)
-        task_list = (await session.execute(list_query)).scalar_one_or_none()
-        if not task_list:
-            raise ValueError("Список не найден или недоступен пользователю")
-
-        task = await create_task(session, task_data)
-
-        create_list_task_link(
-            session=session,
-            list_id=task_list.list_id,
-            task_id=task.task_id,
-        )
-
-        create_task_access(
-            session=session,
-            user_id=user_id,
-            task_id=task.task_id,
-        )
-
-        logger.debug(
-            "Задача id=%d пользователя id=%d добавлена",
-            task.task_id,
-            user_id,
-        )
-        await session.commit()
-    except Exception as e:
-        await session.rollback()
-        logger.exception(f"Ошибка в db_add_task для пользователя {user_id}: {e}")
-        raise
-    return task_list.list_id, task.task_id
+    task_data: dict[str, Any],
+) -> tuple[int, int]:
+    selected = task_data.get("selected_list_id")
+    if "selected_list_id" in task_data and type(selected) is not int:
+        raise CreationListUnavailable
+    list_id = await creation_list_id(session, user_id, selected)
+    if list_id is None:
+        raise CreationListUnavailable
+    task = await create_task(session, task_data)
+    create_list_task_link(session, list_id, task.task_id)
+    create_task_access(session, user_id, task.task_id)
+    return list_id, task.task_id
 
 
 async def get_full_task_info(

@@ -1,4 +1,5 @@
 from unittest.mock import AsyncMock
+from uuid import UUID
 
 import pytest
 
@@ -14,6 +15,7 @@ async def test_correct_data(fake_dialog_manager):
 
     await correct_text_task_input(message, wgt, fake_dialog_manager, txt)
 
+    assert UUID(fake_dialog_manager.dialog_data.pop("creation_id")).version == 4
     assert fake_dialog_manager.dialog_data == {
         "message_id": 10,
         "task_title": "Test task",
@@ -34,6 +36,7 @@ async def test_empty_text(fake_dialog_manager):
 
     await correct_text_task_input(message, wgt, fake_dialog_manager, txt)
 
+    assert UUID(fake_dialog_manager.dialog_data.pop("creation_id")).version == 4
     assert fake_dialog_manager.dialog_data == {
         "message_id": 77,
         "task_title": "Новая задача",

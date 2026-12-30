@@ -31,6 +31,7 @@ done
 
 timeout -k 5 60 "${compose[@]}" run --rm -T bot python - < scripts/check-registration.py
 timeout -k 5 60 "${compose[@]}" run --rm -T bot python - < scripts/check-completion.py
+timeout -k 5 60 "${compose[@]}" run --rm -T bot python - < scripts/check-creation.py
 
 # Exercise the image CMD without overriding the entrypoint or contacting Telegram.
 "${compose[@]}" create bot

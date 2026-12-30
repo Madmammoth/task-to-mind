@@ -1,0 +1,451 @@
+"""Creation checks for the disposable smoke database only."""
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from sqlalchemy import event, select, text, update
+from sqlalchemy.exc import DBAPIError
+
+from app.core.db.session import engine, session_maker
+from app.core.utils.dialog_serialization import from_dialog_safe, to_dialog_safe
+from app.modules.todo.services.task import db_add_task
+from app.modules.todo.crud.task_list import fetch_user_lists_raw
+from app.modules.todo.facade import task as facade
+from app.modules.todo.facade.user import upsert_user_with_log
+from app.modules.todo.models import (
+    AccessRoleEnum,
+    ActivityLog,
+    LevelEnum,
+    ListAccess,
+    SystemListTypeEnum,
+    Task,
+    TaskAccess,
+    TaskInList,
+    TaskStatusEnum,
+    UserAchievement,
+    UserStats,
+)
+from app.modules.todo.ui.dialogs.create_task.handlers import (
+    go_save_yes,
+    make_default_task_data,
+)
+
+OWNER = 801
+
+
+def draft(number, **kwargs):
+    data = make_default_task_data(number, "Creation smoke\nDescription")
+    data.update(priority=LevelEnum.HIGH, **kwargs)
+    return to_dialog_safe(data)
+
+
+async def click(data, uid=OWNER, send=None, lost_commit=False):
+    async with session_maker() as session:
+        if lost_commit:
+
+            def lose_reply(session):
+                raise ConnectionError("simulated lost response after commit")
+
+            event.listen(session.sync_session, "after_commit", lose_reply, once=True)
+        bot = AsyncMock()
+        if send:
+            bot.send_message.side_effect = send
+        callback = SimpleNamespace(
+            from_user=SimpleNamespace(id=uid),
+            message=SimpleNamespace(chat=SimpleNamespace(id=uid)),
+            bot=bot,
+        )
+        manager = SimpleNamespace(
+            middleware_data={"session": session}, dialog_data=data, done=AsyncMock()
+        )
+        await go_save_yes(callback, None, manager)
+        bot.send_message.assert_awaited_once()
+        reply = bot.send_message.await_args.kwargs["text"]
+        assert manager.done.await_count == int("Не удалось" not in reply), reply
+        return reply
+
+
+async def check_creation():
+    async with session_maker() as session:
+        assert await upsert_user_with_log(session, OWNER, "Creation")
+        lists = await fetch_user_lists_raw(session, OWNER)
+        ids = {row.system_type: row.list_id for row in lists}
+        inbox = ids[SystemListTypeEnum.INBOX]
+        archive = ids[SystemListTypeEnum.ARCHIVE]
+
+    async def tasks(number):
+        async with session_maker() as session:
+            return (
+                await session.scalars(select(Task).filter_by(message_id=number))
+            ).all()
+
+    async def logs():
+        async with session_maker() as session:
+            return (
+                await session.scalars(
+                    select(ActivityLog)
+                    .filter_by(action="create_task", user_id=OWNER)
+                    .order_by(ActivityLog.log_id)
+                )
+            ).all()
+
+    async def verify_count(count):
+        async with session_maker() as session:
+            stats = await session.get(UserStats, OWNER)
+            assert (
+                stats.tasks_created
+                == stats.high_priority_tasks_created
+                == stats.low_urgency_tasks_created
+                == count
+            )
+            award = await session.get(UserAchievement, (OWNER, 1))
+            if count:
+                assert award.is_completed and award.progress == 1 and award.unlocked_at
+            else:
+                assert not (
+                    await session.scalars(
+                        select(UserAchievement).filter_by(user_id=OWNER)
+                    )
+                ).all()
+            assert len([log for log in await logs() if log.success]) == count
+
+    async def verify_task(number, list_id):
+        (task,) = await tasks(number)
+        assert task.status == TaskStatusEnum.NEW and task.creation_id
+        assert task.priority == LevelEnum.HIGH and task.urgency == LevelEnum.LOW
+        async with session_maker() as session:
+            link = (
+                await session.scalars(
+                    select(TaskInList).filter_by(task_id=task.task_id)
+                )
+            ).one()
+            access = (
+                await session.scalars(
+                    select(TaskAccess).filter_by(task_id=task.task_id)
+                )
+            ).one()
+            assert link.list_id == list_id
+            assert (
+                access.user_id == access.granted_by == OWNER
+                and access.role == AccessRoleEnum.OWNER
+            )
+            (log,) = [log for log in await logs() if log.task_id == task.task_id]
+            assert log.success and log.list_id == list_id
+
+    data = draft(801)
+    with patch.object(
+        facade,
+        "update_stats_achievs_on_task_added",
+        side_effect=RuntimeError("stats failure"),
+    ):
+        failed = await click(data.copy())
+    assert not await tasks(801), "Partial task after statistics failure"
+    assert "Не удалось" in failed
+    assert [log.success for log in await logs()] == [False]
+    await verify_count(0)
+
+    for number, lid in enumerate((archive, ids[SystemListTypeEnum.TRASH], -1), 802):
+        assert "Список недоступен" in await click(draft(number, selected_list_id=lid))
+        assert not await tasks(number)
+
+    # Real flush error and an exception after stats and achievement writes.
+    assert "Не удалось" in await click(draft(805, task_title="x" * 65))
+    assert not await tasks(805)
+
+    def break_awards(conn, cursor, statement, params, context, many):
+        if statement.startswith("INSERT INTO user_achievements"):
+            raise RuntimeError("achievement write failure")
+
+    event.listen(engine.sync_engine, "before_cursor_execute", break_awards)
+    try:
+        assert "Не удалось" in await click(data.copy())
+        assert not await tasks(801)
+        await verify_count(0)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", break_awards)
+
+    original = facade.log_activity
+
+    async def break_log(session, **kwargs):
+        if kwargs["success"]:
+            kwargs["user_id"] = -1
+        await original(session, **kwargs)
+
+    with patch.object(facade, "log_activity", break_log):
+        assert "Не удалось" in await click(data.copy())
+    assert not await tasks(801)
+    await verify_count(0)
+
+    # Defer the rejection until PostgreSQL has accepted every INSERT.
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("""
+        CREATE FUNCTION reject_creation() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.action='create_task' AND NEW.success THEN
+            RAISE EXCEPTION 'intentional creation rejection';
+          END IF;
+          RETURN NEW;
+        END $$""")
+        )
+        await conn.execute(
+            text("""
+        CREATE CONSTRAINT TRIGGER reject_creation AFTER INSERT ON activity_logs
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_creation()""")
+        )
+    try:
+        assert "Не удалось создать" in await click(data.copy())
+        assert not await tasks(801)
+        await verify_count(0)
+        assert [log.success for log in await logs()] == [False] * 8
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP TRIGGER reject_creation ON activity_logs"))
+            await conn.execute(text("DROP FUNCTION reject_creation()"))
+
+    assert "успешно" in await click(data.copy())
+    await verify_task(801, inbox)
+    await verify_count(1)
+
+    shared = draft(806, selected_list_id=ids[SystemListTypeEnum.NONE])
+    replies = await asyncio.gather(click(shared.copy()), click(shared.copy()))
+    assert (
+        sum("успешно" in r for r in replies)
+        == sum("уже была" in r for r in replies)
+        == 1
+    )
+    await verify_task(806, ids[SystemListTypeEnum.NONE])
+    await verify_count(2)
+
+    lost = draft(807)
+    assert "подтвердить" in await click(lost.copy(), lost_commit=True)
+    await verify_task(807, inbox)
+    assert "уже была" in await click(lost.copy())
+    await verify_count(3)
+
+    telegram = draft(808)
+    try:
+        await click(telegram.copy(), send=ConnectionError("Telegram offline"))
+    except ConnectionError:
+        pass
+    else:
+        raise AssertionError("Expected failed delivery")
+    assert "уже была" in await click(telegram.copy())
+    await verify_task(808, inbox)
+    await verify_count(4)
+    assert "успешно" in await click(draft(808))
+    assert len(await tasks(808)) == 2
+    await verify_count(5)
+
+    # Hold the creation transaction after the access check and verify a role
+    # change has to wait until the transaction releases its locks.
+    lid = ids[SystemListTypeEnum.NONE]
+    async with session_maker() as session:
+        async with session.begin():
+            await db_add_task(
+                session, OWNER, from_dialog_safe(draft(811, selected_list_id=lid))
+            )
+            async with session_maker() as other:
+                await other.execute(text("SET LOCAL lock_timeout = '300ms'"))
+                try:
+                    await other.execute(
+                        update(ListAccess)
+                        .filter_by(list_id=lid, user_id=OWNER)
+                        .values(role=AccessRoleEnum.VIEWER)
+                    )
+                except DBAPIError as exc:
+                    assert exc.orig.sqlstate == "55P03"
+                else:
+                    raise AssertionError("Creation did not hold the role lock")
+            await session.rollback()
+    assert not await tasks(811)
+
+    # Downgrade the role before the waiting SELECT FOR SHARE can read it.
+    async with asyncio.timeout(8), asyncio.TaskGroup() as group:
+        async with session_maker.begin() as session:
+            await session.execute(
+                update(ListAccess)
+                .filter_by(list_id=lid, user_id=OWNER)
+                .values(role=AccessRoleEnum.VIEWER)
+            )
+            request = group.create_task(click(draft(809, selected_list_id=lid)))
+            while not await session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted "
+                    "AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+            ):
+                assert not request.done()
+                await asyncio.sleep(0.01)
+    assert "Список недоступен" in request.result()
+    assert not await tasks(809)
+    assert "уже была" in await click(shared.copy())
+    await verify_count(5)
+    editor = 810
+    async with session_maker() as session:
+        assert await upsert_user_with_log(session, editor, "Editor")
+        async with session.begin():
+            session.add(
+                ListAccess(
+                    user_id=editor,
+                    list_id=inbox,
+                    granted_by=OWNER,
+                    role=AccessRoleEnum.EDITOR,
+                    position=5,
+                )
+            )
+    # A UUID collision with another owner's draft must not acknowledge success.
+    assert "Не удалось" in await click(data.copy(), uid=editor)
+    assert "успешно" in await click(draft(810, selected_list_id=inbox), uid=editor)
+    (created,) = await tasks(810)
+    async with session_maker() as session:
+        access = await session.get(TaskAccess, (created.task_id, editor))
+        assert access.role == AccessRoleEnum.OWNER
+        assert (await session.get(UserStats, editor)).tasks_created == 1
+    await verify_count(5)
+    print("Task creation checks passed")
+
+
+async def check_dialog():
+    """Drive both entry points through real callback payloads and Redis."""
+    from aiogram.methods import (
+        AnswerCallbackQuery,
+        DeleteMessage,
+        EditMessageText,
+        SendMessage,
+    )
+    from aiogram.types import Message, Update
+    from app.main import build_bot
+
+    bot, dispatcher = build_bot()
+    uid = 820
+    chat = dict(id=uid, type="private")
+    user = dict(id=uid, is_bot=False, first_name="Dialog")
+    window = None
+    replies = []
+    number = 0
+
+    async def transport(bot, method, **kwargs):
+        nonlocal window
+        if isinstance(method, (AnswerCallbackQuery, DeleteMessage)):
+            return True
+        assert isinstance(method, (SendMessage, EditMessageText)), type(method)
+        replies.append(method.text)
+        message = Message(
+            message_id=getattr(method, "message_id", 1000 + len(replies)),
+            date=1700000000,
+            chat=chat,
+            text=method.text,
+            reply_markup=method.reply_markup,
+            from_user=dict(id=bot.id, is_bot=True, first_name="Bot"),
+        ).as_(bot)
+        if method.reply_markup:
+            window = message
+        return message
+
+    async def feed(value, button=False):
+        nonlocal number
+        number += 1
+        if button:
+            (key,) = [
+                b
+                for row in window.reply_markup.inline_keyboard
+                for b in row
+                if b.text.endswith(value)
+            ]
+            payload = dict(
+                callback_query={
+                    "from": user,
+                    "id": str(number),
+                    "chat_instance": "test",
+                    "message": window,
+                    "data": key.callback_data,
+                }
+            )
+        else:
+            entities = (
+                [dict(type="bot_command", offset=0, length=6)]
+                if value == "/start"
+                else []
+            )
+            payload = dict(
+                message={
+                    "from": user,
+                    "message_id": number,
+                    "date": 1700000000,
+                    "text": value,
+                    "chat": chat,
+                    "entities": entities,
+                }
+            )
+        await dispatcher.feed_update(bot, Update(update_id=number, **payload))
+
+    bot.session.make_request = transport
+    try:
+        # Smoke has two slots. Reserve one for Dishka's separate list getter pool.
+        await dispatcher.storage.redis.set(f"user:{uid}:last_active", "1", ex=60)
+        await feed("/start")
+        await feed("Добавить задачу", True)
+        await feed("Dialog smoke\nRemember me")
+        for label in (
+            "Список",
+            "Работа",
+            "Приоритет",
+            "Высокий",
+            "Назад",
+            "Срочность",
+            "Средняя",
+            "Назад",
+            "Сохранить",
+        ):
+            await feed(label, True)
+        for part in ("Dialog smoke", "Remember me", "Работа", "Высокий", "Средняя"):
+            assert part in window.text, window.text
+        with patch.object(
+            facade,
+            "update_stats_achievs_on_task_added",
+            side_effect=RuntimeError("retry"),
+        ):
+            await feed("Да", True)
+        assert any("Не удалось создать" in r for r in replies)
+        assert not any("успешно добавлена" in r for r in replies)
+        await feed("Да", True)
+        assert "пункт меню" in window.text
+        await feed("From prediction")
+        for label in ("Новая задача", "Сохранить", "Да"):
+            await feed(label, True)
+        assert "пункт меню" in window.text
+        assert sum("успешно добавлена" in r for r in replies) == 2
+        async with session_maker() as session:
+            rows = (
+                await session.execute(
+                    text("""
+              SELECT t.title,t.description,t.priority::text,t.urgency::text,l.title
+              FROM tasks t JOIN task_accesses a USING(task_id)
+              JOIN tasks_in_lists tl USING(task_id) JOIN lists l USING(list_id)
+              WHERE a.user_id=820 ORDER BY t.task_id
+            """)
+                )
+            ).all()
+            assert rows == [
+                ("Dialog smoke", "Remember me", "HIGH", "MEDIUM", "Работа"),
+                ("From prediction", None, "LOW", "LOW", "Входящие"),
+            ], rows
+        print("Creation dialog checks passed")
+    finally:
+        await dispatcher.storage.close()
+        await bot.session.close()
+
+
+async def main():
+    engine.echo = False
+    try:
+        await check_creation()
+        await engine.dispose()
+        await check_dialog()
+    finally:
+        await engine.dispose()
+
+
+asyncio.run(main())

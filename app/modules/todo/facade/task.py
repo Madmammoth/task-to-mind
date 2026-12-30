@@ -1,9 +1,13 @@
 import logging
+from enum import Enum, auto
 from typing import Any
+from uuid import UUID
 
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.crud.task import (
+    owns_created_task,
     complete_task,
     change_list_for_task,
     not_complete_task,
@@ -20,6 +24,7 @@ from app.modules.todo.crud.tracking import log_activity
 from app.modules.todo.models import TaskStatusEnum
 from app.modules.todo.services.achievement import update_stats_achievs_on_task_added
 from app.modules.todo.services.task import (
+    CreationListUnavailable,
     db_add_task,
     update_users_stats_achievs_on_task_completed,
     update_users_stats_achievs_on_task_uncompleted,
@@ -30,38 +35,73 @@ from app.modules.todo.services.task import (
 logger = logging.getLogger(__name__)
 
 
+class CreationResult(Enum):
+    CREATED = auto()
+    ALREADY_CREATED = auto()
+    LIST_UNAVAILABLE = auto()
+    FAILED = auto()
+    UNKNOWN = auto()
+
+
 async def add_task_with_stats_achievs_log(
     session: AsyncSession,
     user_id: int,
-    task_data: dict,
-):
-    """
-    Проверяет и обновляет статистику и достижения пользователя
-    с записью лога при добавлении задачи
-    :param session: сессия СУБД
-    :param user_id: ID пользователя
-    :param task_data: параметры добавляемой задачи
-    :return: None
-    """
+    task_data: dict[str, Any],
+) -> CreationResult:
+    if not task_data.get("creation_id"):
+        return CreationResult.FAILED
+    committing = False
     try:
-        list_id, task_id = await db_add_task(session, user_id, task_data)
-        await update_stats_achievs_on_task_added(session, user_id, task_data)
-        await log_activity(
-            session,
-            action="create_task",
-            success=True,
-            user_id=user_id,
-            list_id=list_id,
-            task_id=task_id,
+        async with session.begin():
+            list_id, task_id = await db_add_task(session, user_id, task_data)
+            await update_stats_achievs_on_task_added(session, user_id, task_data)
+            await log_activity(
+                session,
+                action="create_task",
+                success=True,
+                user_id=user_id,
+                list_id=list_id,
+                task_id=task_id,
+            )
+            await session.flush()
+            committing = True
+    except Exception as exc:
+        # A lost COMMIT response does not imply rollback. A server rejection
+        # (e.g. a deferred constraint) does, even if all flushes succeeded.
+        state = (
+            getattr(exc.orig, "sqlstate", None) if isinstance(exc, DBAPIError) else None
         )
-    except Exception as e:
-        logger.exception("Failed to add task: %s", e)
-        await log_activity(
-            session,
-            action="create_task",
-            success=False,
-            user_id=user_id,
+        if committing and (not state or state.startswith("08") or state == "40003"):
+            logger.exception("Could not confirm task creation for user %d", user_id)
+            return CreationResult.UNKNOWN
+
+        denied = isinstance(exc, CreationListUnavailable)
+        duplicate = (
+            isinstance(exc, IntegrityError)
+            and getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+            == "uq_tasks_creation_id"
         )
+        if not denied and not duplicate:
+            logger.exception("Failed to create task for user %d", user_id)
+        try:
+            async with session.begin():
+                # A concurrent insert waits on the unique index. After rollback
+                # a fresh transaction can see the winner, even after list revocation.
+                if (duplicate or denied) and await owns_created_task(
+                    session, user_id, UUID(task_data["creation_id"])
+                ):
+                    return CreationResult.ALREADY_CREATED
+                await log_activity(
+                    session, action="create_task", success=False, user_id=user_id
+                )
+        except Exception:
+            logger.exception(
+                "Failed to check or record creation failure for user %d", user_id
+            )
+            if duplicate:
+                return CreationResult.UNKNOWN
+        return CreationResult.LIST_UNAVAILABLE if denied else CreationResult.FAILED
+    return CreationResult.CREATED
 
 
 async def complete_task_with_stats_achievs_log(

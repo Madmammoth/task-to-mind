@@ -1,5 +1,6 @@
 import logging
 from typing import Any
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import DialogManager, ShowMode
@@ -9,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG
 from app.modules.todo.models import LevelEnum
-from app.modules.todo.facade.task import add_task_with_stats_achievs_log
+from app.modules.todo.facade.task import CreationResult, add_task_with_stats_achievs_log
 from app.core.locales.ru import PRIORITY_LABELS, URGENCY_LABELS
 from app.core.utils.dialog_serialization import to_dialog_safe, from_dialog_safe
 
@@ -63,7 +64,10 @@ async def go_save_yes(
     callback: CallbackQuery,
     _widget: Button,
     dialog_manager: DialogManager,
-):
+) -> None:
+    if callback.message is None or callback.bot is None:
+        await callback.answer("Не удалось открыть форму задачи.", show_alert=True)
+        return
     logger.debug("Сохранение задачи пользователем...")
     user_id = callback.from_user.id
     logger.debug("...id=%d", user_id)
@@ -71,15 +75,35 @@ async def go_save_yes(
     task_data = from_dialog_safe(dialog_manager.dialog_data)
     message_id = task_data["message_id"]
 
-    await add_task_with_stats_achievs_log(
+    if "creation_id" not in task_data:
+        # Drafts opened before deployment must also survive a lost reply.
+        context_id = dialog_manager.current_context().id
+        task_data["creation_id"] = str(
+            uuid5(NAMESPACE_URL, f"tasktomind:{user_id}:{context_id}:{message_id}")
+        )
+
+    result = await add_task_with_stats_achievs_log(
         session=session,
         user_id=user_id,
         task_data=task_data,
     )
 
+    if result not in (CreationResult.CREATED, CreationResult.ALREADY_CREATED):
+        error = {
+            CreationResult.LIST_UNAVAILABLE: "Не удалось создать задачу. Список недоступен. Нажмите «Нет» и выберите другой список.",
+            CreationResult.UNKNOWN: "Не удалось подтвердить сохранение задачи. Повторите попытку.",
+        }.get(
+            result,
+            "Не удалось создать задачу. Введённые данные сохранены. Попробуйте ещё раз.",
+        )
+        await callback.bot.send_message(chat_id=callback.message.chat.id, text=error)
+        return
+
     await callback.bot.send_message(
         chat_id=callback.message.chat.id,
-        text="Задача успешно добавлена!",
+        text="Задача успешно добавлена!"
+        if result is CreationResult.CREATED
+        else "Задача уже была добавлена. Повторная копия не создана.",
         reply_to_message_id=message_id,
     )
     logger.debug("Задача создана пользователем id=%d", user_id)
@@ -112,6 +136,7 @@ def split_title_and_description(text: str):
 def make_default_task_data(message_id, task_text) -> dict[str, str | Any]:
     task_title, task_description = split_title_and_description(task_text)
     task_data = {
+        "creation_id": str(uuid4()),
         "message_id": message_id,
         "task_title": task_title,
         "task_description": task_description,

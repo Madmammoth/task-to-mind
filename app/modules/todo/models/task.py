@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
 from sqlalchemy import (
+    UniqueConstraint,
     CheckConstraint,
     Integer,
     BigInteger,
@@ -23,6 +25,7 @@ from .tracking import Reminder, ActivityLog, RecurrenceRule
 class Task(Base, TimestampMixin):
     __tablename__ = "tasks"
     __table_args__ = (
+        UniqueConstraint("creation_id", name="uq_tasks_creation_id"),
         CheckConstraint(
             "completed_at IS NULL OR completed_at >= created_at",
             name="chk_complete_after_created",
@@ -34,6 +37,7 @@ class Task(Base, TimestampMixin):
     )
 
     task_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    creation_id: Mapped[UUID | None] = mapped_column()
     message_id: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(String(64), default="Моя задача", nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
