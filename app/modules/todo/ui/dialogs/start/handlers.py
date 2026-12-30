@@ -4,8 +4,11 @@ from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
 
-from app.modules.todo.ui.dialogs.create_task.handlers import make_default_task_data
-from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG, CreateListDialogSG
+from app.modules.todo.ui.dialogs.create_task.handlers import (
+    draft_window,
+    make_default_task_data,
+)
+from app.modules.todo.ui.dialogs.states import CreateListDialogSG
 from app.core.utils.dialog_serialization import to_dialog_safe
 
 logger = logging.getLogger(__name__)
@@ -24,8 +27,11 @@ async def go_create_task(
         raise ValueError("Missing required dialog_data: message_id or text")
 
     task_data = to_dialog_safe(make_default_task_data(message_id, task_text))
+    task_data["creation_id"] = dialog_manager.dialog_data.setdefault(
+        "creation_id", task_data["creation_id"]
+    )
     await dialog_manager.start(
-        state=CreateTaskDialogSG.add_task_window,
+        state=draft_window(task_data),
         data=task_data,
     )
 

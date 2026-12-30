@@ -57,9 +57,18 @@ async def click(data, uid=OWNER, send=None, lost_commit=False):
             bot=bot,
         )
         manager = SimpleNamespace(
-            middleware_data={"session": session}, dialog_data=data, done=AsyncMock()
+            middleware_data={"session": session},
+            dialog_data=data,
+            switch_to=AsyncMock(),
+            done=AsyncMock(),
         )
         await go_save_yes(callback, None, manager)
+        if lost_commit:
+            assert manager.switch_to.await_args.args[0].state.endswith(
+                ":verify_creation_window"
+            )
+            manager.done.assert_not_awaited()
+            return None
         bot.send_message.assert_awaited_once()
         reply = bot.send_message.await_args.kwargs["text"]
         assert manager.done.await_count == int("Не удалось" not in reply), reply
@@ -150,7 +159,7 @@ async def check_creation():
         assert not await tasks(number)
 
     # Real flush error and an exception after stats and achievement writes.
-    assert "Не удалось" in await click(draft(805, task_title="x" * 65))
+    assert "Не удалось" in await click(draft(805, parent_task_id=-1))
     assert not await tasks(805)
 
     def break_awards(conn, cursor, statement, params, context, many):
@@ -209,7 +218,28 @@ async def check_creation():
     await verify_count(1)
 
     shared = draft(806, selected_list_id=ids[SystemListTypeEnum.NONE])
-    replies = await asyncio.gather(click(shared.copy()), click(shared.copy()))
+    inserted = asyncio.Event()
+    second_pid = asyncio.get_running_loop().create_future()
+
+    async def hold_first(session, uid, data):
+        if inserted.is_set():
+            second_pid.set_result(await session.scalar(text("SELECT pg_backend_pid()")))
+            return await db_add_task(session, uid, data)
+        result = await db_add_task(session, uid, data)
+        inserted.set()
+        pid = await second_pid
+        while not await session.scalar(
+            text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"), {"pid": pid}
+        ):
+            await asyncio.sleep(0.01)
+        return result
+
+    async with asyncio.timeout(8), asyncio.TaskGroup() as group:
+        with patch.object(facade, "db_add_task", hold_first):
+            first = group.create_task(click(shared.copy()))
+            await inserted.wait()
+            second = group.create_task(click(shared.copy()))
+            replies = await asyncio.gather(first, second)
     assert (
         sum("успешно" in r for r in replies)
         == sum("уже была" in r for r in replies)
@@ -219,7 +249,7 @@ async def check_creation():
     await verify_count(2)
 
     lost = draft(807)
-    assert "подтвердить" in await click(lost.copy(), lost_commit=True)
+    assert await click(lost.copy(), lost_commit=True) is None
     await verify_task(807, inbox)
     assert "уже была" in await click(lost.copy())
     await verify_count(3)
@@ -307,6 +337,34 @@ async def check_creation():
     print("Task creation checks passed")
 
 
+async def check_reused_session():
+    uid = 830
+    data = make_default_task_data(830, "Defaults")
+    del data["priority"], data["urgency"]
+    async with session_maker() as session:
+        assert await upsert_user_with_log(session, uid, "Reuse")
+        async with session.begin():
+            cached = await session.get(UserStats, uid)
+            assert cached.tasks_created == 0
+        assert (
+            await facade.add_task_with_stats_achievs_log(session, uid, data)
+            is facade.CreationResult.CREATED
+        )
+    async with session_maker() as session:
+        task = (await session.scalars(select(Task).filter_by(message_id=830))).one()
+        award = await session.get(UserAchievement, (uid, 1))
+        stats = await session.get(UserStats, uid)
+        actual = (
+            task.priority,
+            task.urgency,
+            stats.low_priority_tasks_created,
+            stats.low_urgency_tasks_created,
+            award.progress,
+            award.is_completed,
+        )
+        assert actual == (LevelEnum.LOW, LevelEnum.LOW, 1, 1, 1, True), actual
+
+
 async def check_dialog():
     """Drive both entry points through real callback payloads and Redis."""
     from aiogram.methods import (
@@ -323,6 +381,7 @@ async def check_dialog():
     chat = dict(id=uid, type="private")
     user = dict(id=uid, is_bot=False, first_name="Dialog")
     window = None
+    reject_reply = False
     replies = []
     number = 0
 
@@ -331,6 +390,16 @@ async def check_dialog():
         if isinstance(method, (AnswerCallbackQuery, DeleteMessage)):
             return True
         assert isinstance(method, (SendMessage, EditMessageText)), type(method)
+        if (
+            reject_reply
+            and isinstance(method, SendMessage)
+            and method.reply_to_message_id
+        ):
+            from aiogram.exceptions import TelegramBadRequest
+
+            raise TelegramBadRequest(
+                method=method, message="message to be replied not found"
+            )
         replies.append(method.text)
         message = Message(
             message_id=getattr(method, "message_id", 1000 + len(replies)),
@@ -344,13 +413,14 @@ async def check_dialog():
             window = message
         return message
 
-    async def feed(value, button=False):
+    async def feed(value, button=False, source=None):
         nonlocal number
         number += 1
         if button:
+            source = source or window
             (key,) = [
                 b
-                for row in window.reply_markup.inline_keyboard
+                for row in source.reply_markup.inline_keyboard
                 for b in row
                 if b.text.endswith(value)
             ]
@@ -359,7 +429,7 @@ async def check_dialog():
                     "from": user,
                     "id": str(number),
                     "chat_instance": "test",
-                    "message": window,
+                    "message": source,
                     "data": key.callback_data,
                 }
             )
@@ -432,6 +502,68 @@ async def check_dialog():
                 ("Dialog smoke", "Remember me", "HIGH", "MEDIUM", "Работа"),
                 ("From prediction", None, "LOW", "LOW", "Входящие"),
             ], rows
+        from sqlalchemy.orm import Session
+
+        def lost(session):
+            raise ConnectionError("lost confirmation")
+
+        await feed("Lost commit")
+        await feed("Новая задача", True)
+        await feed("Сохранить", True)
+        confirmation = window
+        event.listen(Session, "after_commit", lost, once=True)
+        try:
+            await feed("Да", True)
+        finally:
+            event.remove(Session, "after_commit", lost)
+        keys = [b.text for row in window.reply_markup.inline_keyboard for b in row]
+        assert keys == ["Проверить и сохранить"], keys
+        await feed("Нет", True, source=confirmation)
+        assert not any("было отменено" in r for r in replies)
+        await feed("Проверить и сохранить", True)
+        assert "пункт меню" in window.text
+        assert any("уже была" in r for r in replies)
+        async with session_maker() as session:
+            assert (await session.get(UserStats, uid)).tasks_created == 3
+            assert (
+                await session.scalars(select(Task).filter_by(title="Lost commit"))
+            ).one()
+            assert (
+                await session.scalar(
+                    text(
+                        "SELECT count(*) FROM activity_logs WHERE user_id=820 AND action='create_task' AND success"
+                    )
+                )
+                == 3
+            )
+        for predicted in (True, False):
+            if not predicted:
+                await feed("Добавить задачу", True)
+            await feed("я" * 65 + "\nKeep description")
+            if predicted:
+                await feed("Новая задача", True)
+            assert "64" in window.text
+            await feed("я" * 64)
+            assert "Keep description" in window.text
+            await feed("Сохранить", True)
+            reject_reply = True
+            await feed("Да", True)
+            reject_reply = False
+            assert "пункт меню" in window.text
+        async with session_maker() as session:
+            assert (await session.get(UserStats, uid)).tasks_created == 5
+            assert (
+                len(
+                    (
+                        await session.scalars(
+                            select(Task).filter_by(
+                                title="я" * 64, description="Keep description"
+                            )
+                        )
+                    ).all()
+                )
+                == 2
+            )
         print("Creation dialog checks passed")
     finally:
         await dispatcher.storage.close()
@@ -443,7 +575,15 @@ async def main():
     try:
         await check_creation()
         await engine.dispose()
-        await check_dialog()
+        await check_reused_session()
+        # Synthetic updates open several contexts within one second. The
+        # library has only 100 possible intent IDs per second. Keep unrelated
+        # context collisions out of this check, leaving draft UUIDs untouched.
+        with patch(
+            "aiogram_dialog.api.entities.stack.new_id",
+            side_effect=(f"dlg{i}" for i in range(100)),
+        ):
+            await check_dialog()
     finally:
         await engine.dispose()
 

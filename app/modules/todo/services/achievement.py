@@ -43,37 +43,41 @@ async def update_stats_achievs_on_task_added(
             "tags_assigned": len(task_data.get("tags", [])),
         },
     )
-    stmt_upsert_stats = stmt_upsert_stats.on_conflict_do_update(
-        index_elements=["user_id"],
-        set_={
-            "tasks_created": (
-                UserStats.tasks_created + stmt_upsert_stats.excluded.tasks_created
-            ),
-            "recurring_tasks_created": (
-                UserStats.recurring_tasks_created
-                + stmt_upsert_stats.excluded.recurring_tasks_created
-            ),
-            "checked_tasks_created": (
-                UserStats.checked_tasks_created
-                + stmt_upsert_stats.excluded.checked_tasks_created
-            ),
-            priority_column: (
-                getattr(UserStats, priority_column)
-                + stmt_upsert_stats.excluded[priority_column]
-            ),
-            urgency_column: (
-                getattr(UserStats, urgency_column)
-                + stmt_upsert_stats.excluded[urgency_column]
-            ),
-            "tags_per_task": func.greatest(
-                UserStats.tags_per_task, stmt_upsert_stats.excluded.tags_per_task
-            ),
-            "tags_assigned": (
-                UserStats.tags_assigned + stmt_upsert_stats.excluded.tags_assigned
-            ),
-            "updated_at": func.now(),
-        },
-    ).returning(UserStats)
+    stmt_upsert_stats = (
+        stmt_upsert_stats.on_conflict_do_update(
+            index_elements=["user_id"],
+            set_={
+                "tasks_created": (
+                    UserStats.tasks_created + stmt_upsert_stats.excluded.tasks_created
+                ),
+                "recurring_tasks_created": (
+                    UserStats.recurring_tasks_created
+                    + stmt_upsert_stats.excluded.recurring_tasks_created
+                ),
+                "checked_tasks_created": (
+                    UserStats.checked_tasks_created
+                    + stmt_upsert_stats.excluded.checked_tasks_created
+                ),
+                priority_column: (
+                    getattr(UserStats, priority_column)
+                    + stmt_upsert_stats.excluded[priority_column]
+                ),
+                urgency_column: (
+                    getattr(UserStats, urgency_column)
+                    + stmt_upsert_stats.excluded[urgency_column]
+                ),
+                "tags_per_task": func.greatest(
+                    UserStats.tags_per_task, stmt_upsert_stats.excluded.tags_per_task
+                ),
+                "tags_assigned": (
+                    UserStats.tags_assigned + stmt_upsert_stats.excluded.tags_assigned
+                ),
+                "updated_at": func.now(),
+            },
+        )
+        .returning(UserStats)
+        .execution_options(populate_existing=True)
+    )
     result = await session.execute(stmt_upsert_stats)
     user_stats = result.scalar_one()
     logger.debug("Обновлена статистика пользователя id=%d", user_id)
@@ -96,7 +100,9 @@ async def update_stats_achievs_on_task_added(
     achievements = achievements_query.scalars().all()
 
     ua_query = await session.execute(
-        select(UserAchievement).where(UserAchievement.user_id == user_id)
+        select(UserAchievement)
+        .where(UserAchievement.user_id == user_id)
+        .execution_options(populate_existing=True)
     )
     user_achievements_map = {ua.achievement_id: ua for ua in ua_query.scalars().all()}
 

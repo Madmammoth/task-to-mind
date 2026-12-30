@@ -17,6 +17,8 @@ from app.modules.todo.ui.dialogs.common.handlers import update_dialog_data_from_
 from app.modules.todo.ui.dialogs.components import WindowWithoutInput
 from app.modules.todo.ui.dialogs.create_task.getters import get_task
 from app.modules.todo.ui.dialogs.create_task.handlers import (
+    correct_title,
+    TITLE_LIMIT,
     go_priority,
     go_urgency,
     go_cancel_yes,
@@ -247,6 +249,23 @@ create_task_dialog = Dialog(
             ),
         ),
         state=CreateTaskDialogSG.cancel_window,
+    ),
+    Window(
+        Const(
+            f"Название слишком длинное. Отправьте новое название одной строкой до {TITLE_LIMIT} символов. Описание и настройки сохранятся."
+        ),
+        MessageInput(correct_title),
+        Cancel(Const("Отмена")),
+        state=CreateTaskDialogSG.correct_title_window,
+    ),
+    WindowWithoutInput(
+        Const(
+            "Не удалось подтвердить сохранение задачи. Возможно, задача уже создана. Повторная проверка не создаст копию."
+        ),
+        Button(
+            Const("Проверить и сохранить"), id="verify_creation", on_click=go_save_yes
+        ),
+        state=CreateTaskDialogSG.verify_creation_window,
     ),
     on_start=update_dialog_data_from_start,
     on_process_result=update_dialog_data_from_result,

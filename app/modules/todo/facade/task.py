@@ -21,7 +21,7 @@ from app.modules.todo.crud.task_list import (
     get_user_trash_list_id,
 )
 from app.modules.todo.crud.tracking import log_activity
-from app.modules.todo.models import TaskStatusEnum
+from app.modules.todo.models import LevelEnum, TaskStatusEnum
 from app.modules.todo.services.achievement import update_stats_achievs_on_task_added
 from app.modules.todo.services.task import (
     CreationListUnavailable,
@@ -50,6 +50,7 @@ async def add_task_with_stats_achievs_log(
 ) -> CreationResult:
     if not task_data.get("creation_id"):
         return CreationResult.FAILED
+    task_data = {"priority": LevelEnum.LOW, "urgency": LevelEnum.LOW, **task_data}
     committing = False
     try:
         async with session.begin():

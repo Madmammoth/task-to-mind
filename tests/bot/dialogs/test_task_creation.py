@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.utils.dialog_serialization import to_dialog_safe
 from app.modules.todo.facade import task as facade
 from app.modules.todo.models import LevelEnum
+from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG
 from app.modules.todo.ui.dialogs.create_task.handlers import (
     go_save_yes,
     make_default_task_data,
@@ -25,6 +26,7 @@ async def test_creation_confirmation(monkeypatch, failure):
     manager = SimpleNamespace(
         middleware_data={"session": session},
         dialog_data=draft.copy(),
+        switch_to=AsyncMock(),
         done=AsyncMock(),
     )
     insert = AsyncMock(return_value=(3, 4))
@@ -45,6 +47,14 @@ async def test_creation_confirmation(monkeypatch, failure):
         session.begin.return_value.__aexit__.side_effect = [RuntimeError, False]
 
     await go_save_yes(callback, MagicMock(), manager)
+    if failure == "commit":
+        manager.switch_to.assert_awaited_once_with(
+            CreateTaskDialogSG.verify_creation_window
+        )
+        callback.bot.send_message.assert_not_awaited()
+        manager.done.assert_not_awaited()
+        assert manager.dialog_data == draft
+        return
     callback.bot.send_message.assert_awaited_once()
     reply = callback.bot.send_message.await_args.kwargs
     if failure:
@@ -52,11 +62,8 @@ async def test_creation_confirmation(monkeypatch, failure):
         assert "успешно" not in reply["text"]
         manager.done.assert_not_awaited()
         assert manager.dialog_data == draft
-        if failure != "commit":
-            assert log.await_args.kwargs["success"] is False
-            assert session.begin.call_count == 2
-        else:
-            assert "подтвердить" in reply["text"]
+        assert log.await_args.kwargs["success"] is False
+        assert session.begin.call_count == 2
     else:
         assert reply["reply_to_message_id"] == 2
         assert "успешно" in reply["text"]
@@ -123,7 +130,9 @@ async def test_legacy_dialog_retries_reuse_identity(monkeypatch):
         from_user=SimpleNamespace(id=1), message=MagicMock(), bot=AsyncMock()
     )
     manager = MagicMock(
-        middleware_data={"session": object()}, dialog_data={"message_id": 7}
+        switch_to=AsyncMock(),
+        middleware_data={"session": object()},
+        dialog_data={"message_id": 7},
     )
     manager.current_context.return_value.id = "context"
     for _ in range(2):
@@ -133,3 +142,90 @@ async def test_legacy_dialog_retries_reuse_identity(monkeypatch):
         first.kwargs["task_data"]["creation_id"]
         == second.kwargs["task_data"]["creation_id"]
     )
+
+
+@pytest.mark.parametrize("predicted", [True, False])
+async def test_long_title_requires_correction(predicted):
+    from app.modules.todo.ui.dialogs.create_task.handlers import correct_text_task_input
+    from app.modules.todo.ui.dialogs.start.handlers import go_create_task
+
+    text = "я" * 65 + "\nОписание"
+    manager = AsyncMock(
+        dialog_data={"message_id": 7, "text": text} if predicted else {}
+    )
+    if predicted:
+        await go_create_task(None, None, manager)
+        state = manager.start.await_args.kwargs["state"]
+    else:
+        await correct_text_task_input(
+            SimpleNamespace(message_id=7, html_text=text), None, manager, text
+        )
+        state = manager.switch_to.await_args.kwargs["state"]
+    assert state.state.endswith(":correct_title_window")
+
+
+async def test_missing_original_message(monkeypatch):
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.methods import SendMessage
+    from app.modules.todo.ui.dialogs.create_task import handlers
+
+    monkeypatch.setattr(
+        handlers,
+        "add_task_with_stats_achievs_log",
+        AsyncMock(return_value=facade.CreationResult.CREATED),
+    )
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=1), message=MagicMock(), bot=AsyncMock()
+    )
+    manager = AsyncMock(
+        middleware_data={"session": object()},
+        dialog_data=to_dialog_safe(make_default_task_data(2, "Дело")),
+    )
+    callback.bot.send_message.side_effect = [
+        TelegramBadRequest(
+            method=SendMessage(chat_id=1, text="ok"),
+            message="message to be replied not found",
+        ),
+        None,
+    ]
+    await go_save_yes(callback, None, manager)
+    assert "reply_to_message_id" not in callback.bot.send_message.await_args.kwargs
+    manager.done.assert_awaited_once()
+
+
+async def test_reopening_prediction_reuses_same_operation():
+    from app.modules.todo.ui.dialogs.start.handlers import go_create_task
+
+    manager = AsyncMock(dialog_data={"message_id": 1, "text": "Дело"})
+    for _ in range(2):
+        await go_create_task(None, None, manager)
+    first, second = manager.start.await_args_list
+    assert first.kwargs["data"]["creation_id"] == second.kwargs["data"]["creation_id"]
+
+
+async def test_network_failure_does_not_offer_cancellation(monkeypatch):
+    from aiogram.exceptions import TelegramNetworkError
+    from aiogram.methods import SendMessage
+    from app.modules.todo.ui.dialogs.create_task import handlers
+
+    monkeypatch.setattr(
+        handlers,
+        "add_task_with_stats_achievs_log",
+        AsyncMock(return_value=facade.CreationResult.CREATED),
+    )
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=1), message=MagicMock(), bot=AsyncMock()
+    )
+    manager = AsyncMock(
+        middleware_data={"session": object()},
+        dialog_data=to_dialog_safe(make_default_task_data(2, "Дело")),
+    )
+    callback.bot.send_message.side_effect = TelegramNetworkError(
+        method=SendMessage(chat_id=1, text="ok"), message="timeout"
+    )
+    await go_save_yes(callback, None, manager)
+    manager.switch_to.assert_awaited_once_with(
+        CreateTaskDialogSG.verify_creation_window
+    )
+    callback.bot.send_message.assert_awaited_once()
+    manager.done.assert_not_awaited()
