@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select, update, and_, exists, func, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.todo.models.task import CancelledTaskCreation
 from app.modules.todo.models import (
     SystemListTypeEnum,
     TaskAccess,
@@ -84,19 +85,48 @@ async def creation_list_id(
     return (await session.execute(query)).scalar_one_or_none()
 
 
-async def owns_created_task(
+async def lock_creation(
+    session: AsyncSession, creation_id: UUID, *, cancel: bool
+) -> None:
+    # Saves may race on the unique index. Cancellation must wait for all of
+    # them. A 64-bit collision only causes unnecessary waiting, never a match.
+    key = int.from_bytes(creation_id.bytes[:8], signed=True)
+    lock = func.pg_advisory_xact_lock if cancel else func.pg_advisory_xact_lock_shared
+    await session.execute(select(lock(key)))
+
+
+async def creation_cancelled(
     session: AsyncSession, user_id: int, creation_id: UUID
 ) -> bool:
-    query = (
-        select(Task.task_id)
-        .join(TaskAccess, TaskAccess.task_id == Task.task_id)
-        .where(
-            Task.creation_id == creation_id,
-            TaskAccess.user_id == user_id,
-            TaskAccess.role == AccessRoleEnum.OWNER,
+    # Separate statement after the lock wait for a fresh READ COMMITTED snapshot.
+    query = select(
+        exists().where(
+            CancelledTaskCreation.user_id == user_id,
+            CancelledTaskCreation.creation_id == creation_id,
         )
     )
-    return await session.scalar(query) is not None
+    return await session.scalar(query) is True
+
+
+def record_creation_cancellation(
+    session: AsyncSession, user_id: int, creation_id: UUID
+) -> None:
+    session.add(CancelledTaskCreation(user_id=user_id, creation_id=creation_id))
+
+
+async def owns_created_task(
+    session: AsyncSession, user_id: int, creation_id: UUID
+) -> bool | None:
+    """Return None only if no task exists for this draft."""
+    owned = exists().where(
+        TaskAccess.task_id == Task.task_id,
+        TaskAccess.user_id == user_id,
+        TaskAccess.role == AccessRoleEnum.OWNER,
+    )
+    result: bool | None = await session.scalar(
+        select(owned).select_from(Task).where(Task.creation_id == creation_id)
+    )
+    return result
 
 
 async def create_task(

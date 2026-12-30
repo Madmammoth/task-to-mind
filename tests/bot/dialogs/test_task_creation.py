@@ -229,3 +229,46 @@ async def test_network_failure_does_not_offer_cancellation(monkeypatch):
     )
     callback.bot.send_message.assert_awaited_once()
     manager.done.assert_not_awaited()
+
+
+async def test_denied_list_cannot_hide_lookup_error(monkeypatch):
+    session = MagicMock(spec=AsyncSession)
+    data = make_default_task_data(2, "Дело")
+    monkeypatch.setattr(
+        facade, "db_add_task", AsyncMock(side_effect=facade.CreationListUnavailable)
+    )
+    monkeypatch.setattr(
+        facade, "owns_created_task", AsyncMock(side_effect=RuntimeError)
+    )
+    assert (
+        await facade.add_task_with_stats_achievs_log(session, 1, data)
+        is facade.CreationResult.UNKNOWN
+    )
+
+
+async def test_cancel_after_save_cannot_report_cancellation(monkeypatch):
+    from app.modules.todo.ui.dialogs.create_task.handlers import go_cancel_yes
+
+    session = MagicMock(spec=AsyncSession)
+    callback = SimpleNamespace(
+        from_user=SimpleNamespace(id=1), message=MagicMock(), bot=AsyncMock()
+    )
+    manager = AsyncMock(
+        middleware_data={"session": session},
+        dialog_data=to_dialog_safe(make_default_task_data(2, "Дело")),
+    )
+    monkeypatch.setattr(facade, "owns_created_task", AsyncMock(return_value=True))
+    await go_cancel_yes(callback, None, manager)
+    assert "уже была" in callback.bot.send_message.await_args.kwargs["text"]
+    manager.done.assert_awaited_once()
+
+
+async def test_cancel_cannot_assume_missing_ownership_means_missing_task(monkeypatch):
+    # The task still exists, but the actor no longer holds the owner role.
+    session = MagicMock(spec=AsyncSession)
+    monkeypatch.setattr(facade, "owns_created_task", AsyncMock(return_value=False))
+    monkeypatch.setattr(facade, "creation_cancelled", AsyncMock(return_value=False))
+    data = make_default_task_data(2, "Дело")
+    result = await facade.cancel_task_creation(session, 1, data["creation_id"])
+    assert result is facade.CreationResult.UNKNOWN
+    session.add.assert_not_called()

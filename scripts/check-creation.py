@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from sqlalchemy import event, select, text, update
+from sqlalchemy import event, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from app.core.db.session import engine, session_maker
@@ -13,6 +13,7 @@ from app.modules.todo.services.task import db_add_task
 from app.modules.todo.crud.task_list import fetch_user_lists_raw
 from app.modules.todo.facade import task as facade
 from app.modules.todo.facade.user import upsert_user_with_log
+from app.modules.todo.models.task import CancelledTaskCreation
 from app.modules.todo.models import (
     AccessRoleEnum,
     ActivityLog,
@@ -327,6 +328,11 @@ async def check_creation():
             )
     # A UUID collision with another owner's draft must not acknowledge success.
     assert "Не удалось" in await click(data.copy(), uid=editor)
+    async with session_maker() as session:
+        assert (
+            await facade.cancel_task_creation(session, editor, data["creation_id"])
+            is facade.CreationResult.UNKNOWN
+        )
     assert "успешно" in await click(draft(810, selected_list_id=inbox), uid=editor)
     (created,) = await tasks(810)
     async with session_maker() as session:
@@ -335,6 +341,68 @@ async def check_creation():
         assert (await session.get(UserStats, editor)).tasks_created == 1
     await verify_count(5)
     print("Task creation checks passed")
+
+
+async def check_save_cancel_race(cancel_first):
+    uid = 841 if cancel_first else 842
+    data = make_default_task_data(uid, f"Race {uid}")
+    async with session_maker() as session:
+        assert await upsert_user_with_log(session, uid, "Race")
+
+    async def apply(session, cancel):
+        if cancel:
+            return await facade.cancel_task_creation(session, uid, data["creation_id"])
+        return await facade.add_task_with_stats_achievs_log(session, uid, data)
+
+    # Releasing the first savepoint keeps its transaction locks until we
+    # have observed the other backend waiting on that exact connection.
+    async with asyncio.timeout(8), engine.connect() as other:
+        pid = await other.scalar(text("SELECT pg_backend_pid()"))
+        await other.rollback()
+        async with session_maker(bind=other) as second, asyncio.TaskGroup() as group:
+            async with (
+                engine.begin() as conn,
+                session_maker(
+                    bind=conn, join_transaction_mode="create_savepoint"
+                ) as first,
+            ):
+                winner = await apply(first, cancel_first)
+                request = group.create_task(apply(second, not cancel_first))
+                while not await conn.scalar(
+                    text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"),
+                    {"pid": pid},
+                ):
+                    assert not request.done(), "Opposite operation did not block"
+                    await asyncio.sleep(0.01)
+    if cancel_first:
+        assert winner is request.result() is facade.CreationResult.CANCELLED
+    else:
+        assert winner is facade.CreationResult.CREATED
+        assert request.result() is facade.CreationResult.ALREADY_CREATED
+
+    async with session_maker() as session:
+        expected = int(not cancel_first)
+        assert (await session.get(UserStats, uid)).tasks_created == expected
+        assert (
+            await session.scalar(
+                select(func.count()).select_from(Task).filter_by(message_id=uid)
+            )
+            == expected
+        )
+        assert (
+            await session.scalar(
+                select(func.count())
+                .select_from(ActivityLog)
+                .filter_by(user_id=uid, action="create_task", success=True)
+            )
+            == expected
+        )
+        assert await session.scalar(
+            select(func.count())
+            .select_from(CancelledTaskCreation)
+            .filter_by(user_id=uid)
+        ) == int(cancel_first)
+    print("Save/cancel race passed, cancel first:", cancel_first)
 
 
 async def check_reused_session():
@@ -381,6 +449,7 @@ async def check_dialog():
     chat = dict(id=uid, type="private")
     user = dict(id=uid, is_bot=False, first_name="Dialog")
     window = None
+    failures = []
     reject_reply = False
     replies = []
     number = 0
@@ -390,6 +459,8 @@ async def check_dialog():
         if isinstance(method, (AnswerCallbackQuery, DeleteMessage)):
             return True
         assert isinstance(method, (SendMessage, EditMessageText)), type(method)
+        if failures:
+            raise failures.pop(0)(method=method, message="test delivery failure")
         if (
             reject_reply
             and isinstance(method, SendMessage)
@@ -564,6 +635,128 @@ async def check_dialog():
                 )
                 == 2
             )
+        from aiogram.exceptions import (
+            TelegramNetworkError,
+            TelegramServerError,
+        )
+
+        async def open_save(title):
+            await feed("/start")
+            await feed(title)
+            await feed("Новая задача", True)
+            await feed("Сохранить", True)
+            return window
+
+        async def check_delivery(title, errors):
+            confirmation = await open_save(title)
+            failures.extend(errors)
+            try:
+                await feed("Да", True)
+            except (TelegramServerError, TelegramNetworkError):
+                pass
+            assert not failures
+            await feed("Нет", True, source=confirmation)
+            assert [
+                b.text for row in window.reply_markup.inline_keyboard for b in row
+            ] == ["Проверить и сохранить"]
+            assert not any("было отменено" in r for r in replies[-3:])
+            await feed("Проверить и сохранить", True)
+            assert "пункт меню" in window.text
+            async with session_maker() as session:
+                task = (
+                    await session.scalars(select(Task).filter_by(title=title))
+                ).one()
+                assert (
+                    await session.scalars(
+                        select(ActivityLog).filter_by(
+                            task_id=task.task_id, action="create_task", success=True
+                        )
+                    )
+                ).one()
+
+        async def check_owner_failure():
+            confirmation = await open_save("Owner failure")
+            event.listen(Session, "after_commit", lost, once=True)
+            try:
+                await feed("Да", True)
+            finally:
+                event.remove(Session, "after_commit", lost)
+            with (
+                patch.object(
+                    facade, "db_add_task", side_effect=facade.CreationListUnavailable
+                ),
+                patch.object(
+                    facade, "owns_created_task", side_effect=RuntimeError("unavailable")
+                ),
+            ):
+                await feed("Проверить и сохранить", True)
+            await feed("Нет", True, source=confirmation)
+            assert "Проверить и сохранить" in [
+                b.text for row in window.reply_markup.inline_keyboard for b in row
+            ], window.text
+            await feed("Проверить и сохранить", True)
+            assert "пункт меню" in window.text
+
+        async def check_cancel(prediction):
+            nonlocal reject_reply
+            await feed("/start")
+            await feed("Deleted original")
+            if not prediction:
+                await feed("Новая задача", True)
+                await feed("Отмена", True)
+            reject_reply = True
+            try:
+                await feed("Отмена" if prediction else "Да", True)
+            finally:
+                reject_reply = False
+            assert ("пункт меню" if prediction else "новый список") in window.text
+            if not prediction:
+                for label in ("Новая задача", "Сохранить", "Да"):
+                    await feed(label, True)
+                assert "успешно добавлена" in replies[-2]
+
+        async def check_stale(save_first):
+            confirmation = await open_save("Stale callback")
+            await feed("Нет", True)
+            await feed("Отмена", True)
+            cancellation = window
+            if save_first:
+                await feed("Да", True, source=confirmation)
+                assert "Точно отменить" in window.text, window.text
+            else:
+                await feed("Нет", True)
+                await feed("Сохранить", True)
+                await feed("Да", True, source=cancellation)
+                assert "Всё верно" in window.text, window.text
+            async with session_maker() as session:
+                assert not await session.scalar(
+                    select(Task).filter_by(title="Stale callback")
+                )
+
+        await check_delivery("Server failure", [TelegramServerError])
+        await check_delivery(
+            "Double failure", [TelegramNetworkError, TelegramNetworkError]
+        )
+        await check_owner_failure()
+        await check_cancel(False)
+        await check_cancel(True)
+        await check_stale(True)
+        await check_stale(False)
+
+        # A failed cancellation check must never activate the save path.
+        await open_save("Cancel lookup failure")
+        await feed("Нет", True)
+        await feed("Отмена", True)
+        with patch.object(
+            facade, "owns_created_task", side_effect=RuntimeError("unavailable")
+        ):
+            await feed("Да", True)
+        assert "Не удалось подтвердить отмену" in window.text
+        await feed("Проверить отмену", True)
+        assert "было отменено" in replies[-2]
+        assert "новый список" in window.text
+        async with session_maker() as session:
+            assert (await session.get(UserStats, uid)).tasks_created == 9
         print("Creation dialog checks passed")
     finally:
         await dispatcher.storage.close()
@@ -574,6 +767,8 @@ async def main():
     engine.echo = False
     try:
         await check_creation()
+        await check_save_cancel_race(True)
+        await check_save_cancel_race(False)
         await engine.dispose()
         await check_reused_session()
         # Synthetic updates open several contexts within one second. The

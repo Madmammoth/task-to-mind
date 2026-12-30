@@ -4,6 +4,7 @@ from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
 
+from app.modules.todo.ui.dialogs.common.handlers import reply_to_input
 from app.modules.todo.ui.dialogs.create_task.handlers import (
     draft_window,
     make_default_task_data,
@@ -59,10 +60,8 @@ async def go_cancel(
 ):
     logger.debug("Случайное сообщение пользователя")
     message_id = dialog_manager.dialog_data.get("message_id")
-    await callback.bot.send_message(
-        chat_id=callback.message.chat.id,
-        text="Понял! Буду делать вид, что этого сообщения не было 😉",
-        reply_to_message_id=message_id,
+    await reply_to_input(
+        callback, message_id, "Понял! Буду делать вид, что этого сообщения не было 😉"
     )
     await dialog_manager.done(show_mode=ShowMode.DELETE_AND_SEND)
 
@@ -98,6 +97,9 @@ async def on_predict_dialog_process_result(
     logger.debug("Выполнение действий при закрытии предыдущего диалога")
     logger.debug("result=%s", result)
     if not result:
+        if isinstance(_start_data, dict) and _start_data.get("creation_id"):
+            # Reopening an explicitly cancelled draft starts a new operation.
+            dialog_manager.dialog_data.pop("creation_id", None)
         logger.debug("Предыдущий диалог закрыт без возвращения данных")
         return
     logger.debug("Возврат к предыдущему диалогу")

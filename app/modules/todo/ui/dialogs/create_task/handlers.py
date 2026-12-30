@@ -1,18 +1,29 @@
 import logging
+from dataclasses import replace
 from typing import Any
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.exceptions import (
+    TelegramNetworkError,
+    TelegramServerError,
+    TelegramRetryAfter,
+)
 from aiogram.fsm.state import State
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import DialogManager, ShowMode
+from aiogram_dialog.api.internal import STORAGE_KEY
 from aiogram_dialog.widgets.input import ManagedTextInput, MessageInput
 from aiogram_dialog.widgets.kbd import Button
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.todo.ui.dialogs.common.handlers import reply_to_input
 from app.modules.todo.ui.dialogs.states import CreateTaskDialogSG
 from app.modules.todo.models import LevelEnum
-from app.modules.todo.facade.task import CreationResult, add_task_with_stats_achievs_log
+from app.modules.todo.facade.task import (
+    CreationResult,
+    add_task_with_stats_achievs_log,
+    cancel_task_creation,
+)
 from app.core.locales.ru import PRIORITY_LABELS, URGENCY_LABELS
 from app.core.utils.dialog_serialization import to_dialog_safe, from_dialog_safe
 
@@ -86,6 +97,48 @@ async def correct_title(
     )
 
 
+def _creation_id(manager: DialogManager, user_id: int) -> str:
+    if "creation_id" in manager.dialog_data:
+        return str(manager.dialog_data["creation_id"])
+    # Old Redis contexts have no UUID. Save and cancel must derive the same key.
+    context_id = manager.current_context().id
+    message_id = manager.dialog_data["message_id"]
+    return str(uuid5(NAMESPACE_URL, f"tasktomind:{user_id}:{context_id}:{message_id}"))
+
+
+async def _checkpoint(manager: DialogManager, recovery: State) -> None:
+    # aiogram-dialog normally saves after rendering. Persist the safe fallback
+    # first: rendering itself may fail. Standalone calls have no dialog storage.
+    storage = manager.middleware_data.get(STORAGE_KEY)
+    if storage is not None:
+        await storage.save_context(replace(manager.current_context(), state=recovery))
+
+
+async def _finish_creation(
+    callback: CallbackQuery,
+    manager: DialogManager,
+    result: CreationResult,
+    recovery: State,
+) -> None:
+    if result is CreationResult.UNKNOWN:
+        await manager.switch_to(recovery)
+        return
+    text = {
+        CreationResult.CREATED: "Задача успешно добавлена!",
+        CreationResult.ALREADY_CREATED: "Задача уже была добавлена. Повторная копия не создана.",
+        CreationResult.CANCELLED: "Добавление задачи было отменено",
+    }[result]
+    try:
+        await reply_to_input(callback, manager.dialog_data["message_id"], text)
+    except (TelegramNetworkError, TelegramServerError, TelegramRetryAfter):
+        await manager.switch_to(recovery)
+        return
+    await manager.done(
+        result=None if result is CreationResult.CANCELLED else {"1": "1"},
+        show_mode=ShowMode.DELETE_AND_SEND,
+    )
+
+
 async def go_save_yes(
     callback: CallbackQuery,
     _widget: Button,
@@ -99,29 +152,20 @@ async def go_save_yes(
     logger.debug("...id=%d", user_id)
     session: AsyncSession = dialog_manager.middleware_data["session"]
     task_data = from_dialog_safe(dialog_manager.dialog_data)
-    message_id = task_data["message_id"]
 
     if draft_window(task_data) == CreateTaskDialogSG.correct_title_window:
         await dialog_manager.switch_to(CreateTaskDialogSG.correct_title_window)
         return
-    if "creation_id" not in task_data:
-        # Drafts opened before deployment must also survive a lost reply.
-        context_id = dialog_manager.current_context().id
-        task_data["creation_id"] = str(
-            uuid5(NAMESPACE_URL, f"tasktomind:{user_id}:{context_id}:{message_id}")
-        )
-
+    task_data["creation_id"] = _creation_id(dialog_manager, user_id)
+    recovery = CreateTaskDialogSG.verify_creation_window
+    await _checkpoint(dialog_manager, recovery)
     result = await add_task_with_stats_achievs_log(
         session=session,
         user_id=user_id,
         task_data=task_data,
     )
 
-    if result is CreationResult.UNKNOWN:
-        await dialog_manager.switch_to(CreateTaskDialogSG.verify_creation_window)
-        return
-
-    if result not in (CreationResult.CREATED, CreationResult.ALREADY_CREATED):
+    if result in (CreationResult.FAILED, CreationResult.LIST_UNAVAILABLE):
         if result is CreationResult.LIST_UNAVAILABLE:
             await dialog_manager.switch_to(CreateTaskDialogSG.save_task_window)
             error = "Не удалось создать задачу. Список недоступен. Нажмите «Нет» и выберите другой список."
@@ -129,43 +173,21 @@ async def go_save_yes(
             error = "Не удалось создать задачу. Введённые данные сохранены. Попробуйте ещё раз."
         await callback.bot.send_message(chat_id=callback.message.chat.id, text=error)
         return
-
-    text = (
-        "Задача успешно добавлена!"
-        if result is CreationResult.CREATED
-        else "Задача уже была добавлена. Повторная копия не создана."
-    )
-    chat_id = callback.message.chat.id
-    try:
-        try:
-            await callback.bot.send_message(
-                chat_id=chat_id, text=text, reply_to_message_id=message_id
-            )
-        except TelegramBadRequest as exc:
-            if (
-                "message to be replied not found" not in exc.message.lower()
-                and "reply message not found" not in exc.message.lower()
-            ):
-                raise
-            await callback.bot.send_message(chat_id=chat_id, text=text)
-    except TelegramNetworkError:
-        await dialog_manager.switch_to(CreateTaskDialogSG.verify_creation_window)
-        return
-    logger.debug("Задача создана пользователем id=%d", user_id)
-    await dialog_manager.done(result={"1": "1"}, show_mode=ShowMode.DELETE_AND_SEND)
+    await _finish_creation(callback, dialog_manager, result, recovery)
 
 
 async def go_cancel_yes(
     callback: CallbackQuery, _widget: Button, dialog_manager: DialogManager
-):
-    logger.debug("Отмена добавления задачи. Функция %s", go_cancel_yes.__name__)
-    message_id = dialog_manager.dialog_data["message_id"]
-    await callback.bot.send_message(
-        chat_id=callback.message.chat.id,
-        text="Добавление задачи было отменено",
-        reply_to_message_id=message_id,
+) -> None:
+    user_id = callback.from_user.id
+    recovery = CreateTaskDialogSG.verify_cancel_window
+    await _checkpoint(dialog_manager, recovery)
+    result = await cancel_task_creation(
+        dialog_manager.middleware_data["session"],
+        user_id,
+        _creation_id(dialog_manager, user_id),
     )
-    await dialog_manager.done(show_mode=ShowMode.DELETE_AND_SEND)
+    await _finish_creation(callback, dialog_manager, result, recovery)
 
 
 def split_title_and_description(text: str):

@@ -1,6 +1,7 @@
 import logging
 from types import NoneType
 
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery
 from aiogram_dialog import DialogManager, ShowMode
 from aiogram_dialog.widgets.kbd import Button
@@ -8,6 +9,29 @@ from aiogram_dialog.widgets.kbd import Button
 from app.modules.todo.ui.dialogs.states import TaskActionsDialogSG
 
 logger = logging.getLogger(__name__)
+
+
+async def reply_to_input(
+    callback: CallbackQuery, message_id: int | None, text: str
+) -> None:
+    if callback.message is None or callback.bot is None:
+        raise ValueError("Missing chat for dialog reply")
+    chat_id = callback.message.chat.id
+    try:
+        await callback.bot.send_message(
+            chat_id=chat_id, text=text, reply_to_message_id=message_id
+        )
+    except TelegramBadRequest as exc:
+        reason = exc.message.lower()
+        if not message_id or not any(
+            marker in reason
+            for marker in (
+                "message to be replied not found",
+                "reply message not found",
+            )
+        ):
+            raise
+        await callback.bot.send_message(chat_id=chat_id, text=text)
 
 
 async def update_dialog_data_from_start(

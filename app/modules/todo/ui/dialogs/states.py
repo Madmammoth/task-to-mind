@@ -23,6 +23,7 @@ class CreateTaskDialogSG(StatesGroup):
     task_urgency_window = State()
     save_task_window = State()
     verify_creation_window = State()
+    verify_cancel_window = State()
     correct_title_window = State()
     cancel_window = State()
 

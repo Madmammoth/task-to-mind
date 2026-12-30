@@ -226,11 +226,13 @@ create_task_dialog = Dialog(
         Row(
             Button(
                 text=Const("✅ Да"),
-                id="yes",
+                id="confirm_save",
                 on_click=go_save_yes,
             ),
             SwitchTo(
-                text=Const("❌ Нет"), id="no", state=CreateTaskDialogSG.add_task_window
+                text=Const("❌ Нет"),
+                id="back_from_save",
+                state=CreateTaskDialogSG.add_task_window,
             ),
         ),
         getter=get_task,
@@ -241,11 +243,13 @@ create_task_dialog = Dialog(
         Row(
             Button(
                 text=Const("✅ Да"),
-                id="yes",
+                id="confirm_cancel",
                 on_click=go_cancel_yes,
             ),
             SwitchTo(
-                text=Const("↩️ Нет"), id="no", state=CreateTaskDialogSG.add_task_window
+                text=Const("↩️ Нет"),
+                id="back_from_cancel",
+                state=CreateTaskDialogSG.add_task_window,
             ),
         ),
         state=CreateTaskDialogSG.cancel_window,
@@ -266,6 +270,11 @@ create_task_dialog = Dialog(
             Const("Проверить и сохранить"), id="verify_creation", on_click=go_save_yes
         ),
         state=CreateTaskDialogSG.verify_creation_window,
+    ),
+    WindowWithoutInput(
+        Const("Не удалось подтвердить отмену. Проверим, была ли задача сохранена."),
+        Button(Const("Проверить отмену"), id="verify_cancel", on_click=go_cancel_yes),
+        state=CreateTaskDialogSG.verify_cancel_window,
     ),
     on_start=update_dialog_data_from_start,
     on_process_result=update_dialog_data_from_result,

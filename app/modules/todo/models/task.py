@@ -22,6 +22,17 @@ from .tag import TaskTag
 from .tracking import Reminder, ActivityLog, RecurrenceRule
 
 
+class CancelledTaskCreation(Base):
+    __tablename__ = "cancelled_task_creations"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    creation_id: Mapped[UUID] = mapped_column(primary_key=True)
+
+
 class Task(Base, TimestampMixin):
     __tablename__ = "tasks"
     __table_args__ = (

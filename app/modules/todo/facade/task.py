@@ -7,6 +7,9 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todo.crud.task import (
+    creation_cancelled,
+    lock_creation,
+    record_creation_cancellation,
     owns_created_task,
     complete_task,
     change_list_for_task,
@@ -38,9 +41,31 @@ logger = logging.getLogger(__name__)
 class CreationResult(Enum):
     CREATED = auto()
     ALREADY_CREATED = auto()
+    CANCELLED = auto()
     LIST_UNAVAILABLE = auto()
     FAILED = auto()
     UNKNOWN = auto()
+
+
+async def cancel_task_creation(
+    session: AsyncSession, user_id: int, creation_id: str
+) -> CreationResult:
+    """Resolve the draft without deleting or modifying a committed task."""
+    try:
+        key = UUID(creation_id)
+        async with session.begin():
+            await lock_creation(session, key, cancel=True)
+            owned = await owns_created_task(session, user_id, key)
+            if owned is not None:
+                return (
+                    CreationResult.ALREADY_CREATED if owned else CreationResult.UNKNOWN
+                )
+            if not await creation_cancelled(session, user_id, key):
+                record_creation_cancellation(session, user_id, key)
+    except Exception:
+        logger.exception("Could not confirm cancellation for user %d", user_id)
+        return CreationResult.UNKNOWN
+    return CreationResult.CANCELLED
 
 
 async def add_task_with_stats_achievs_log(
@@ -54,6 +79,10 @@ async def add_task_with_stats_achievs_log(
     committing = False
     try:
         async with session.begin():
+            key = UUID(task_data["creation_id"])
+            await lock_creation(session, key, cancel=False)
+            if await creation_cancelled(session, user_id, key):
+                return CreationResult.CANCELLED
             list_id, task_id = await db_add_task(session, user_id, task_data)
             await update_stats_achievs_on_task_added(session, user_id, task_data)
             await log_activity(
@@ -99,7 +128,7 @@ async def add_task_with_stats_achievs_log(
             logger.exception(
                 "Failed to check or record creation failure for user %d", user_id
             )
-            if duplicate:
+            if duplicate or denied:
                 return CreationResult.UNKNOWN
         return CreationResult.LIST_UNAVAILABLE if denied else CreationResult.FAILED
     return CreationResult.CREATED
